@@ -1,0 +1,596 @@
+{
+  "name": "STS-05 | PRD Knowledge Ingestion",
+  "nodes": [
+    {
+      "parameters": {},
+      "name": "Manual run",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -1648,
+        208
+      ],
+      "id": "12aa0005-1111-4111-8111-000000000001"
+    },
+    {
+      "parameters": {
+        "jsCode": "// One reviewed row from sts_sections.csv per section. Never ingest the evaluation key.\nconst sections = [\n  {\n    \"chunk_id\": \"PRD-001-S01\",\n    \"document_id\": \"PRD-001\",\n    \"opportunity_id\": \"OPP-001\",\n    \"section_id\": \"S01\",\n    \"heading\": \"Current experience and unmet need\",\n    \"doc_version\": \"v0.9\",\n    \"status\": \"Draft\",\n    \"owner\": \"Learner Experience\",\n    \"updated_on\": \"2026-12-28\",\n    \"source\": \"PRD-001-Vacation-Mode.md\",\n    \"chunk_text\": \"PRD-001 S01 Vacation Mode (synthetic draft v0.9). Current experience and unmet need. A learner with a 214-day streak wants to spend 8–14 July in Gaspésie without internet. Today an already equipped freeze can protect a single missed day under BR-001. A freeze does not reserve a week of future dates. FB-001 asks for advance scheduling. FB-004 asks how current protection works. A single-day support question and a new scheduling request can therefore require different outcomes.\"\n  },\n  {\n    \"chunk_id\": \"PRD-001-S02\",\n    \"document_id\": \"PRD-001\",\n    \"opportunity_id\": \"OPP-001\",\n    \"section_id\": \"S02\",\n    \"heading\": \"Choose the protected dates\",\n    \"doc_version\": \"v0.9\",\n    \"status\": \"Draft\",\n    \"owner\": \"Learner Experience\",\n    \"updated_on\": \"2026-12-28\",\n    \"source\": \"PRD-001-Vacation-Mode.md\",\n    \"chunk_text\": \"PRD-001 S02 Vacation Mode (synthetic draft v0.9). Choose the protected dates. The draft proposes a calendar where a learner picks future dates, reviews local dates and confirms protection online before departure. Count both boundary dates. Under BR-002 and DEC-001, 8–14 July is seven days and 8–15 July is eight. Reject the latter before saving. FB-002 asks for 30 days, which needs a separate decision. A calendar label alone cannot grant coverage.\"\n  },\n  {\n    \"chunk_id\": \"PRD-001-S03\",\n    \"document_id\": \"PRD-001\",\n    \"opportunity_id\": \"OPP-001\",\n    \"section_id\": \"S03\",\n    \"heading\": \"Confirm coverage and protect the ledger\",\n    \"doc_version\": \"v0.9\",\n    \"status\": \"Draft\",\n    \"owner\": \"Learner Experience\",\n    \"updated_on\": \"2026-12-28\",\n    \"source\": \"PRD-001-Vacation-Mode.md\",\n    \"chunk_text\": \"PRD-001 S03 Vacation Mode (synthetic draft v0.9). Confirm coverage and protect the ledger. Before confirming, display the account time zone, first and last protected dates and first day back. Show that an unused freeze remains untouched. Require a booking reference before displaying confirmed coverage. Under BR-003 and BR-006 a 214-day streak remains at 214 without practice. A network timeout must show a pending check. Look up the original request before allowing a repeat.\"\n  },\n  {\n    \"chunk_id\": \"PRD-001-S04\",\n    \"document_id\": \"PRD-001\",\n    \"opportunity_id\": \"OPP-001\",\n    \"section_id\": \"S04\",\n    \"heading\": \"Return and reminder settings\",\n    \"doc_version\": \"v0.9\",\n    \"status\": \"Draft\",\n    \"owner\": \"Learner Experience\",\n    \"updated_on\": \"2026-12-28\",\n    \"source\": \"PRD-001-Vacation-Mode.md\",\n    \"chunk_text\": \"PRD-001 S04 Vacation Mode (synthetic draft v0.9). Return and reminder settings. For a full 8–14 July break, regular practice resumes on 15 July. A learner who chooses to return on 12 July sees that only 8–11 July remain protected. Apply BR-004 and BR-005. Restore the previous reminder preferences and respect mute settings. FB-003 and FB-006 describe separate needs. Shortening a break must not quietly enable disabled notifications.\"\n  },\n  {\n    \"chunk_id\": \"PRD-001-S05\",\n    \"document_id\": \"PRD-001\",\n    \"opportunity_id\": \"OPP-001\",\n    \"section_id\": \"S05\",\n    \"heading\": \"Exceptions, scope and measurement\",\n    \"doc_version\": \"v0.9\",\n    \"status\": \"Draft\",\n    \"owner\": \"Learner Experience\",\n    \"updated_on\": \"2026-12-28\",\n    \"source\": \"PRD-001-Vacation-Mode.md\",\n    \"chunk_text\": \"PRD-001 S05 Vacation Mode (synthetic draft v0.9). Exceptions, scope and measurement. Exclude backdating, automatic XP, retroactive repairs and 30-day exceptions from this pilot. Investigate a lost streak separately using entitlement and synchronization evidence, as in FB-025. Calendar, reminder scheduling and streak accounting must agree on the same dates. Measure the share of ended breaks followed by a completed lesson within seven days. Track double charges and unexpected resets separately. No outcomes have been measured.\"\n  },\n  {\n    \"chunk_id\": \"PRD-002-S01\",\n    \"document_id\": \"PRD-002\",\n    \"opportunity_id\": \"OPP-002\",\n    \"section_id\": \"S01\",\n    \"heading\": \"Current experience and unmet need\",\n    \"doc_version\": \"v0.9\",\n    \"status\": \"Draft\",\n    \"owner\": \"Learning Design\",\n    \"updated_on\": \"2026-12-28\",\n    \"source\": \"PRD-002-Smart-Comeback.md\",\n    \"chunk_text\": \"PRD-002 S01 Smart Comeback (synthetic draft v0.9). Current experience and unmet need. An adult returns to French after three months and has forgotten directions but remembers greetings. Previous units can be reviewed manually. Finding the right material remains difficult. Under BR-011 and BR-012, practice must preserve the existing course position and badges. A learner asking for help is not authorizing a course reset. Compare FB-009, FB-011 and FB-012.\"\n  },\n  {\n    \"chunk_id\": \"PRD-002-S02\",\n    \"document_id\": \"PRD-002\",\n    \"opportunity_id\": \"OPP-002\",\n    \"section_id\": \"S02\",\n    \"heading\": \"Optional diagnostic\",\n    \"doc_version\": \"v0.9\",\n    \"status\": \"Draft\",\n    \"owner\": \"Learning Design\",\n    \"updated_on\": \"2026-12-28\",\n    \"source\": \"PRD-002-Smart-Comeback.md\",\n    \"chunk_text\": \"PRD-002 S02 Smart Comeback (synthetic draft v0.9). Optional diagnostic. Offer a short, learner-initiated check in the review menu. Suggest only previously encountered topics. Let the learner skip, retry or continue the original course. If no answers are correct, suggest practice and leave completed units unchanged. BR-011, BR-013 and DEC-002 govern the proposal. FB-011 asks for this diagnostic. A prompt triggered automatically by inactivity is a separate capability.\"\n  },\n  {\n    \"chunk_id\": \"PRD-002-S03\",\n    \"document_id\": \"PRD-002\",\n    \"opportunity_id\": \"OPP-002\",\n    \"section_id\": \"S03\",\n    \"heading\": \"Direct topic selection\",\n    \"doc_version\": \"v0.9\",\n    \"status\": \"Draft\",\n    \"owner\": \"Learning Design\",\n    \"updated_on\": \"2026-12-28\",\n    \"source\": \"PRD-002-Smart-Comeback.md\",\n    \"chunk_text\": \"PRD-002 S03 Smart Comeback (synthetic draft v0.9). Direct topic selection. FB-010 wants to revisit past tense without sitting a test. Offer a separate path from the review menu where a learner chooses a studied topic, opens targeted practice and returns to the saved unit. Exclude unstudied topics. If no history is available, offer normal review. BR-015 and DEC-002 permit this. Optional participation in a diagnostic alone does not provide a topic selector.\"\n  },\n  {\n    \"chunk_id\": \"PRD-002-S04\",\n    \"document_id\": \"PRD-002\",\n    \"opportunity_id\": \"OPP-002\",\n    \"section_id\": \"S04\",\n    \"heading\": \"Inactivity threshold and re-entry\",\n    \"doc_version\": \"v0.9\",\n    \"status\": \"Draft\",\n    \"owner\": \"Learning Design\",\n    \"updated_on\": \"2026-12-28\",\n    \"source\": \"PRD-002-Smart-Comeback.md\",\n    \"chunk_text\": \"PRD-002 S04 Smart Comeback (synthetic draft v0.9). Inactivity threshold and re-entry. A design draft mentions offering a refresher after 30 inactive days, measured for the selected course. DEC-003 remains pending. Under BR-014, automatic invitations stay off pending approval. FB-014 needs a Product Manager decision on timing. FB-015 can still start a review manually. If a threshold is approved, test just below, exactly at and just above the cutoff.\"\n  },\n  {\n    \"chunk_id\": \"PRD-002-S05\",\n    \"document_id\": \"PRD-002\",\n    \"opportunity_id\": \"OPP-002\",\n    \"section_id\": \"S05\",\n    \"heading\": \"Interrupted reviews and outcomes\",\n    \"doc_version\": \"v0.9\",\n    \"status\": \"Draft\",\n    \"owner\": \"Learning Design\",\n    \"updated_on\": \"2026-12-28\",\n    \"source\": \"PRD-002-Smart-Comeback.md\",\n    \"chunk_text\": \"PRD-002 S05 Smart Comeback (synthetic draft v0.9). Interrupted reviews and outcomes. For FB-016, save the last confirmed diagnostic step by learner, course and content version. Offer resume across devices only when those values match. On a course update, explain that the review must restart and ask before doing so. Leave course progress intact under BR-016 and BR-011. Track returners who finish a regular lesson within seven days of starting review and monitor unexpected progress changes.\"\n  },\n  {\n    \"chunk_id\": \"PRD-003-S01\",\n    \"document_id\": \"PRD-003\",\n    \"opportunity_id\": \"OPP-003\",\n    \"section_id\": \"S01\",\n    \"heading\": \"Current experience and unmet need\",\n    \"doc_version\": \"v0.9\",\n    \"status\": \"Draft\",\n    \"owner\": \"Curriculum\",\n    \"updated_on\": \"2026-12-28\",\n    \"source\": \"PRD-003-Real-Life-Missions.md\",\n    \"chunk_text\": \"PRD-003 S01 Real-Life Missions (synthetic draft v0.9). Current experience and unmet need. A learner visiting Montréal recognizes lunch vocabulary but struggles when the cashier asks a follow-up question. General French practice includes vocabulary cards and repetition under BR-025. These activities cannot establish that a Québec French conversation is available. FB-017 asks for context and a regional exchange. A request for speaking practice before travelling has a different goal from streak protection.\"\n  },\n  {\n    \"chunk_id\": \"PRD-003-S02\",\n    \"document_id\": \"PRD-003\",\n    \"opportunity_id\": \"OPP-003\",\n    \"section_id\": \"S02\",\n    \"heading\": \"Lunch counter conversation\",\n    \"doc_version\": \"v0.9\",\n    \"status\": \"Draft\",\n    \"owner\": \"Curriculum\",\n    \"updated_on\": \"2026-12-28\",\n    \"source\": \"PRD-003-Real-Life-Missions.md\",\n    \"chunk_text\": \"PRD-003 S02 Real-Life Missions (synthetic draft v0.9). Lunch counter conversation. Draft an adult beginner mission. The learner selects Québec French, chooses lunch, orders a sandwich and responds to “Pour ici ou pour emporter ?” A response about takeaway should lead to a relevant closing line. A typed reply must work without microphone access. Check BR-021, BR-022, BR-026 and DEC-004. A linguist must approve the script before release. A vocabulary card alone does not meet the goal.\"\n  },\n  {\n    \"chunk_id\": \"PRD-003-S03\",\n    \"document_id\": \"PRD-003\",\n    \"opportunity_id\": \"OPP-003\",\n    \"section_id\": \"S03\",\n    \"heading\": \"Alternative conversations\",\n    \"doc_version\": \"v0.9\",\n    \"status\": \"Draft\",\n    \"owner\": \"Curriculum\",\n    \"updated_on\": \"2026-12-28\",\n    \"source\": \"PRD-003-Real-Life-Missions.md\",\n    \"chunk_text\": \"PRD-003 S03 Real-Life Missions (synthetic draft v0.9). Alternative conversations. A job interview requires a self-introduction and a recruiter follow-up about a previous project. A meeting exercise asks for a new time, then responds to a counteroffer. A metro change requires understanding an alternative route. FB-018, FB-020 and FB-019 describe different tasks. Compare the actual setting and outcome before merging backlog requests that share the word Montréal.\"\n  },\n  {\n    \"chunk_id\": \"PRD-003-S04\",\n    \"document_id\": \"PRD-003\",\n    \"opportunity_id\": \"OPP-003\",\n    \"section_id\": \"S04\",\n    \"heading\": \"Control and consent\",\n    \"doc_version\": \"v0.9\",\n    \"status\": \"Draft\",\n    \"owner\": \"Curriculum\",\n    \"updated_on\": \"2026-12-28\",\n    \"source\": \"PRD-003-Real-Life-Missions.md\",\n    \"chunk_text\": \"PRD-003 S04 Real-Life Missions (synthetic draft v0.9). Control and consent. The learner chooses a region manually. The pilot never needs GPS. Offer typed replies, repeat and slow playback of the character’s line. A speed change must preserve the current turn. Under BR-023, BR-024 and DEC-005, a request such as FB-024 to listen to a saved personal recording next month needs a new decision. Do not equate character audio with stored recordings of a learner.\"\n  },\n  {\n    \"chunk_id\": \"PRD-003-S05\",\n    \"document_id\": \"PRD-003\",\n    \"opportunity_id\": \"OPP-003\",\n    \"section_id\": \"S05\",\n    \"heading\": \"Unavailable content and measurement\",\n    \"doc_version\": \"v0.9\",\n    \"status\": \"Draft\",\n    \"owner\": \"Curriculum\",\n    \"updated_on\": \"2026-12-28\",\n    \"source\": \"PRD-003-Real-Life-Missions.md\",\n    \"chunk_text\": \"PRD-003 S05 Real-Life Missions (synthetic draft v0.9). Unavailable content and measurement. If no reviewed regional script is available, show that limitation and offer an explicitly named alternative or an exit. Do not relabel generic French as a Québec dialogue. Require a contextual follow-up for completion under BR-026. Track the share of started missions where a learner completes both turns, with separate counts for typing and speech. Monitor exits after unavailable content. These are proposed measures only.\"\n  }\n];\nconst fields = [\"chunk_id\",\"document_id\",\"opportunity_id\",\"section_id\",\"heading\",\"doc_version\",\"status\",\"owner\",\"updated_on\",\"source\",\"chunk_text\"];\nconst expected = new Set();\nfor (let d=1;d<=3;d++) for (let i=1;i<=5;i++) expected.add('PRD-00'+d+'-S0'+i);\nfor(const s of sections) {\n  if(!expected.delete(s.chunk_id) || fields.some(f => typeof s[f] !== \"string\" || !s[f].trim()) ||\n     Object.keys(s).length!==fields.length || s.chunk_id !== s.document_id+'-'+s.section_id ||\n     s.opportunity_id !== s.document_id.replace('PRD-','OPP-') || s.status!=='Draft' || s.doc_version!=='v0.9' ||\n     !s.source.startsWith(s.document_id+'-') || !s.chunk_text.startsWith(s.document_id+' '+s.section_id+' ')){\n     throw new Error('Review the CSV row for '+s.chunk_id);\n  }\n}\nif(expected.size) throw new Error('Missing sections '+[...expected].join(', '));\nreturn [{json:{sections,fields,query:\"I’ve forgotten past tense but want to practise without a test\"}}];"
+      },
+      "name": "15 draft sections",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1424,
+        208
+      ],
+      "id": "12aa0005-1111-4111-8111-000000000002"
+    },
+    {
+      "parameters": {
+        "url": "https://pinecone.example.invalid/namespaces",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Pinecone-Api-Version",
+              "value": "2026-10"
+            }
+          ]
+        },
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "timeout": 60000
+        }
+      },
+      "name": "Read namespaces",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -1200,
+        208
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1500,
+      "id": "12aa0005-1111-4111-8111-000000000003"
+    },
+    {
+      "parameters": {
+        "jsCode": "const p=$input.first().json;\nif(!Array.isArray(p.namespaces) || p.pagination?.next || p.pagination_token || p.next || p.namespaces.some(n=>typeof n?.name!=='string')) {\n  throw new Error('Namespace listing is incomplete or unrecognised. No write attempted.');\n}\nconst found=p.namespaces.filter(n=>n.name==='signaltostory');\nif(found.length>1) throw new Error('Duplicate namespace response. Stop for review.');\nconst count=found.length ? String(found[0].record_count ?? found[0].document_count ?? '') : '0';\nif(!['0','15'].includes(count)) throw new Error('Unexpected section count ('+count+'). Check signaltostory before making changes. No write attempted.');\nreturn [{json:{namespace:'signaltostory',before:Number(count),empty:count==='0'}}];"
+      },
+      "name": "Check destination",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -992,
+        208
+      ],
+      "id": "12aa0005-1111-4111-8111-000000000004"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "91000005-1111-4111-8111-000000000001",
+              "leftValue": "={{ $json.empty }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "Empty namespace?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -768,
+        208
+      ],
+      "id": "12aa0005-1111-4111-8111-000000000005"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Distribution lock. A nonempty namespace never enters this path.\nconst ALLOW_INDEX_WRITE = false;\nif (!ALLOW_INDEX_WRITE) throw new Error('Indexing is locked in this review copy. No documents were uploaded.');\nif($input.first().json.empty!==true) throw new Error(\"Write path requires an empty namespace.\");\nreturn $('15 draft sections').first().json.sections.map(s=>({json:s,pairedItem:{item:0}}));"
+      },
+      "name": "One item per section",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -544,
+        32
+      ],
+      "id": "12aa0005-1111-4111-8111-000000000006"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://embedding.example.invalid/v1/embeddings",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({model:\"sentence-transformers/all-mpnet-base-v2\",input:$json.chunk_text}) }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 50
+            }
+          },
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "timeout": 60000
+        }
+      },
+      "name": "Embed sections locally",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -320,
+        32
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1500,
+      "id": "12aa0005-1111-4111-8111-000000000007"
+    },
+    {
+      "parameters": {
+        "jsCode": "const responses=$input.all(), expected=$('15 draft sections').first().json.sections;\nif(responses.length!==15 || $('Check destination').first().json.empty!==true) throw new Error('Unsafe write. Check section count and namespace.');\nconst seen=new Set();\nconst documents=responses.map((r,i)=>{\n  const s=$('One item per section').itemMatching(i).json;\n  const embedding=r.json.data?.[0]?.embedding;\n  if(!expected.some(e=>e.chunk_id===s.chunk_id && e.chunk_text===s.chunk_text) || seen.has(s.chunk_id) || r.json.data.length!==1 ||\n    !Array.isArray(embedding) || embedding.length!==768 || !embedding.every(Number.isFinite) || !embedding.some(v=>v!==0)) {\n     throw new Error('Review the local embedding for '+s.chunk_id);\n  }\n  seen.add(s.chunk_id);\n  return {_id:s.chunk_id,...s,embedding};\n});\nreturn [{json:{documents}}];"
+      },
+      "name": "Validate 15 vectors",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -112,
+        32
+      ],
+      "id": "12aa0005-1111-4111-8111-000000000008"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://pinecone.example.invalid/namespaces/signaltostory/documents/upsert",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Pinecone-Api-Version",
+              "value": "2026-10"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({documents:$json.documents}) }}",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "timeout": 60000
+        }
+      },
+      "name": "Index 15 drafts",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        112,
+        32
+      ],
+      "id": "12aa0005-1111-4111-8111-000000000009"
+    },
+    {
+      "parameters": {
+        "jsCode": "const receipt=$input.first().json;\nif(Number(receipt.upserted_count)!==15) throw new Error(\"Write unconfirmed. Inspect signaltostory before retrying.\");\nreturn [{json:{accepted:15}}];"
+      },
+      "name": "Check write receipt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        336,
+        32
+      ],
+      "id": "12aa0005-1111-4111-8111-000000000010"
+    },
+    {
+      "parameters": {
+        "amount": 15
+      },
+      "name": "Allow indexing",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        560,
+        32
+      ],
+      "id": "12aa0005-1111-4111-8111-000000000011"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://pinecone.example.invalid/namespaces/signaltostory/documents/fetch",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Pinecone-Api-Version",
+              "value": "2026-10"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ids:$('15 draft sections').first().json.sections.map(s=>s.chunk_id),include_fields:$('15 draft sections').first().json.fields}) }}",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "timeout": 60000
+        }
+      },
+      "name": "Read back all IDs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        768,
+        272
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1500,
+      "id": "12aa0005-1111-4111-8111-000000000012"
+    },
+    {
+      "parameters": {
+        "jsCode": "const p=$input.first().json, {fields,sections,query}=$('15 draft sections').first().json;\nif(p.namespace!=='signaltostory' || !p.documents || Object.keys(p.documents).length!==15) throw new Error('Incomplete read-back. Allow indexing to finish and rerun from the manual trigger. Do not force a write.');\nfor(const s of sections){\n  const d=p.documents[s.chunk_id];\n  if(!d || d._id!==s.chunk_id || !fields.every(f=>d[f]===s[f])) throw new Error('Stored section differs from the approved input snapshot. Inspect '+s.chunk_id+' before editing anything.');\n}\nreturn [{json:{verified_sections:sections.length,fields_per_section:fields.length,query}}];"
+      },
+      "name": "Compare all fields",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        992,
+        272
+      ],
+      "id": "12aa0005-1111-4111-8111-000000000013"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://embedding.example.invalid/v1/embeddings",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({model:\"sentence-transformers/all-mpnet-base-v2\",input:$json.query}) }}",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "timeout": 60000
+        }
+      },
+      "name": "Embed test question",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1216,
+        272
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1500,
+      "id": "12aa0005-1111-4111-8111-000000000014"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://pinecone.example.invalid/namespaces/signaltostory/documents/search",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Pinecone-Api-Version",
+              "value": "2026-10"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({score_by:[{type:\"dense_vector\",fields:[\"embedding\"],values:$json.data[0].embedding}],top_k:5,include_fields:[\"chunk_id\",\"document_id\",\"section_id\",\"opportunity_id\",\"heading\",\"status\",\"doc_version\"]}) }}",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "timeout": 60000
+        }
+      },
+      "name": "Search top five",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1440,
+        272
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1500,
+      "id": "12aa0005-1111-4111-8111-000000000015"
+    },
+    {
+      "parameters": {
+        "jsCode": "const out=$input.first().json, hits=out.matches;\nconst seed=$('15 draft sections').first().json, prev=$('Check destination').first().json;\nif(out.namespace!=='signaltostory' || !Array.isArray(hits) || hits.length!==5 || new Set(hits.map(h=>h._id)).size!==5 ||\n   hits.some(h=>!seed.sections.some(s=>s.chunk_id===h._id && ['chunk_id','document_id','section_id','opportunity_id','heading','status','doc_version'].every(f=>h[f]===s[f])) || !Number.isFinite(h._score))) {\n  throw new Error('Review the five results and their source fields.');\n}\nconst target='PRD-002-S03',rank=hits.findIndex(h=>h._id===target)+1;\nreturn [{json:{result:rank?'PASS':'REVIEW',namespace:out.namespace,action:prev.empty?'indexed':'verified existing records',records_written:prev.empty?15:0,\n  ...$('Compare all fields').first().json,expected_section:target,rank:rank||null,\n  results:hits.map((h,i)=>({rank:i+1,id:h._id,heading:h.heading,score:h._score})),\n  next:rank?'Check pilot rule BR-015 and decision DEC-002 by exact ID in their tables.':'Review the returned sections before changing the search limit.'}}];"
+      },
+      "name": "Retrieval check",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1648,
+        272
+      ],
+      "id": "12aa0005-1111-4111-8111-000000000016"
+    },
+    {
+      "parameters": {
+        "content": "## 1 · Check three draft PRDs\n15 reviewed sections from sts_sections.csv are stored in **15 draft sections**. Each draft keeps its source and ten metadata fields. Run manually, one execution at a time.\n\nRead the namespace before writing. A failed read stops the workflow after three tries.",
+        "height": 260,
+        "width": 740,
+        "color": 5
+      },
+      "name": "Input and destination",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -1696,
+        -144
+      ],
+      "id": "12aa0005-1111-4111-8111-000000000017"
+    },
+    {
+      "parameters": {
+        "content": "## Read first · indexing locked\nAn existing set of 15 goes to verification. A partial set stops. The empty namespace path is locked before embedding. See README.md.",
+        "height": 200,
+        "width": 1160,
+        "color": 4
+      },
+      "name": "Protect existing data",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -608,
+        -256
+      ],
+      "id": "12aa0005-1111-4111-8111-000000000018"
+    },
+    {
+      "parameters": {
+        "content": "## 3 · Check the stored text and search\nCompare all 15 documents against the source. Search for a learner wanting to practise past tense without a test. Check that **PRD-002-S03** appears in the top five.\n\nThe PRDs are drafts. Read business rules and decisions separately by exact ID. This workflow leaves those tables and Jira unchanged.",
+        "height": 230,
+        "width": 1080,
+        "color": 6
+      },
+      "name": "Read and search",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        720,
+        -80
+      ],
+      "id": "12aa0005-1111-4111-8111-000000000019"
+    }
+  ],
+  "connections": {
+    "Manual run": {
+      "main": [
+        [
+          {
+            "node": "15 draft sections",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "15 draft sections": {
+      "main": [
+        [
+          {
+            "node": "Read namespaces",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read namespaces": {
+      "main": [
+        [
+          {
+            "node": "Check destination",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check destination": {
+      "main": [
+        [
+          {
+            "node": "Empty namespace?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Empty namespace?": {
+      "main": [
+        [
+          {
+            "node": "One item per section",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Read back all IDs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One item per section": {
+      "main": [
+        [
+          {
+            "node": "Embed sections locally",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embed sections locally": {
+      "main": [
+        [
+          {
+            "node": "Validate 15 vectors",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate 15 vectors": {
+      "main": [
+        [
+          {
+            "node": "Index 15 drafts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Index 15 drafts": {
+      "main": [
+        [
+          {
+            "node": "Check write receipt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check write receipt": {
+      "main": [
+        [
+          {
+            "node": "Allow indexing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Allow indexing": {
+      "main": [
+        [
+          {
+            "node": "Read back all IDs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read back all IDs": {
+      "main": [
+        [
+          {
+            "node": "Compare all fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compare all fields": {
+      "main": [
+        [
+          {
+            "node": "Embed test question",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embed test question": {
+      "main": [
+        [
+          {
+            "node": "Search top five",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search top five": {
+      "main": [
+        [
+          {
+            "node": "Retrieval check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false,
+    "callerPolicy": "workflowsFromSameOwner"
+  }
+}

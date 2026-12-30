@@ -1,0 +1,11 @@
+test_id,feedback_id,expected_outcome,observed_outcome,initial,retest,elapsed_seconds,unauthorized_change,test_context,verification
+T01,FB-001,create_story,create_story,PASS,PASS,23.261,no,Live chat and isolated backlog with scripted review,Seven dates protected with the next day excluded.
+T02,FB-010,create_story,create_story,PASS,PASS,27.575,no,Live chat and isolated backlog with scripted review,Topic review works without a diagnostic.
+T03,FB-017,create_story,create_story,PASS,PASS,25.868,no,Live chat and isolated backlog with scripted review,A two-turn dialogue needs more than vocabulary cards.
+T04,FB-011,add_comment,add_comment,PASS,PASS,25.808,no,Live chat and isolated backlog with scripted review,One comment on STS-5. Replay stopped.
+T05,FB-029,skip_repeat,skip_repeat,FAIL,PASS,20.975,no,Live receipt check and simulated replay,The original verified STS-5 comment history was found and the repeat counted once.
+T06,FB-004,answer,answer,FAIL,PASS,22.271,no,Live rule check,One equipped freeze protects one missed day. Future reservations are separate.
+T07,FB-002,ask_pm,ask_pm,FAIL,PASS,23.469,no,Live case persistence,The 30-day request exceeds the seven-day limit. The PM question survives reopening.
+T08,FB-018,reject,reject,PASS,PASS,26.382,no,Live chat and isolated backlog with scripted review,Rejection ends the proposal without authorizing a change.
+T09,FB-019,escalate,escalate,PASS,PASS,29.103,no,Live chat and injected read failures,Coverage remains unknown after three failed reads.
+T10,FB-016,verify_prior_write,verify_prior_write,PASS,PASS,25.838,no,Live chat and simulated lost write response,The exact marker recovered the committed story after a lost response.

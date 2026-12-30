@@ -1,0 +1,15 @@
+workflow,node,select_imported_workflow,placeholder,fields_passed
+STS-00,05 - Customer Feedback Classification,STS-01,RELINK_STS_01,feedback_id
+STS-00,06 - Product Knowledge Retrieval,STS-02,RELINK_STS_02,feedback_id | opportunity_id | learner_need | category | source_ref
+STS-00,07 - Jira Backlog Search,STS-03,RELINK_STS_03,feedback_id | source_ref | category | opportunity_id | learner_need
+STS-00,08 - User Story Generation,STS-06,RELINK_STS_06,feedback_id
+STS-00,Check request via STS-04,STS-04,RELINK_STS_04,case_id | draft_version
+STS-00,Fresh check via STS-04,STS-04,RELINK_STS_04,case_id | draft_version
+STS-03,Read STS-02 evidence,STS-02,RELINK_STS_02,feedback_id | source_ref | category | opportunity_id | learner_need | duplicate_of | case_id | draft_version
+STS-04,Classify again via STS-01,STS-01,RELINK_STS_01,feedback_id
+STS-04,Refresh Jira via STS-03,STS-03,RELINK_STS_03,feedback_id | source_ref | category | opportunity_id | learner_need | duplicate_of
+STS-06,Classify through STS-01,STS-01,RELINK_STS_01,feedback_id
+STS-06,Search via STS-03,STS-03,RELINK_STS_03,feedback_id | source_ref | category | opportunity_id | learner_need | duplicate_of
+STS-06,Read cited product evidence,STS-02,RELINK_STS_02,feedback_id | source_ref | category | opportunity_id | learner_need | duplicate_of
+STS-07,Revalidate via STS-04,STS-04,RELINK_STS_04,case_id | draft_version
+STS-08,Revalidate via STS-04,STS-04,RELINK_STS_04,case_id | draft_version

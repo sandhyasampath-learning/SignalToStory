@@ -1,0 +1,9 @@
+check_id,area,requirement,stop_condition
+DOR-01,Evidence,Identify the original report and any independent corroborating reports. Count one source only once.,Missing or duplicated source references
+DOR-02,Problem,"Name the learner, situation, unmet need and desired outcome.",A feature title without a learner problem
+DOR-03,Current behaviour,"Cite the PRD section, existing capability and applicable approved rule IDs. Label proposals clearly.",A draft is represented as a released feature
+DOR-04,Scope,"Describe what changes, what stays unchanged and the affected systems.",Unresolved dependency that prevents testing
+DOR-05,Backlog check,"Record the Jira search result and matching issue key, or a verified no-match result.","Search failed, incomplete or possible duplicate unresolved"
+DOR-06,Acceptance,"Give observable Given–When–Then criteria for the main path, a boundary and a failure or opt-out.",Untestable or missing exception handling
+DOR-07,Decisions,Separate approved constraints from unresolved decisions. Assign a person to resolve any blocking question.,"A required threshold, policy or conflict is unresolved"
+DOR-08,Review,"Show the exact proposed action, destination and draft version. Obtain a fresh approval for any revision before writing.",Do not write until the reviewer approves this version

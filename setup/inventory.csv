@@ -1,0 +1,10 @@
+workflow,canvas_items,notes_included,connections,credentials_to_assign,workflow_calls
+STS-00,79,8,80,1,6
+STS-01,19,4,14,1,0
+STS-02,28,4,28,1,0
+STS-03,15,3,11,1,1
+STS-04,28,4,25,0,2
+STS-05,19,3,16,4,0
+STS-06,25,4,22,0,3
+STS-07,48,5,52,5,1
+STS-08,47,5,51,6,1

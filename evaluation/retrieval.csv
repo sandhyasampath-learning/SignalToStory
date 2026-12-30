@@ -1,0 +1,12 @@
+feedback_id,expected_status,observed_status,target_section,section_rank,sections_in_rank_order,write_authorized
+FB-001,retrieved,retrieved,PRD-001-S02,5,PRD-001-S05 / PRD-001-S01 / PRD-001-S04 / PRD-001-S03 / PRD-001-S02,no
+FB-002,needs_pm_review,needs_pm_review,PRD-001-S02,2,PRD-001-S01 / PRD-001-S02 / PRD-001-S05 / PRD-001-S03 / PRD-001-S04,no
+FB-010,retrieved,retrieved,PRD-002-S03,1,PRD-002-S03 / PRD-002-S02 / PRD-002-S05 / PRD-002-S01 / PRD-002-S04,no
+FB-011,retrieved,retrieved,PRD-002-S02,1,PRD-002-S02 / PRD-002-S03 / PRD-002-S05 / PRD-002-S04 / PRD-002-S01,no
+FB-014,needs_pm_review,needs_pm_review,PRD-002-S04,1,PRD-002-S04 / PRD-002-S02 / PRD-002-S05 / PRD-002-S01 / PRD-002-S03,no
+FB-017,retrieved,retrieved,PRD-003-S02,1,PRD-003-S02 / PRD-003-S01 / PRD-003-S05 / PRD-003-S03 / PRD-003-S04,no
+FB-024,needs_pm_review,needs_pm_review,PRD-003-S04,1,PRD-003-S04 / PRD-003-S01 / PRD-003-S02 / PRD-003-S05 / PRD-003-S03,no
+FB-025,investigate,investigate,PRD-001-S05,2,PRD-001-S01 / PRD-001-S05 / PRD-001-S03 / PRD-001-S04 / PRD-001-S02,no
+FB-028,needs_clarification,needs_clarification,,,,no
+FB-029,duplicate,duplicate,,,,no
+FB-999,not_found,not_found,,,,no

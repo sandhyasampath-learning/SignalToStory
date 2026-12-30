@@ -1,0 +1,31 @@
+feedback_id,received_on,channel,platform,course,source_ref,feedback_text,data_origin
+FB-001,2026-12-04,App review,iOS,French,SRC-001,I’ll be camping in Gaspésie from July 8 through July 14 with no cell service. Could I choose those seven days in advance and see that my 214-day streak will still be there on July 15?,synthetic
+FB-002,2026-12-04,Support,Android,Spanish,SRC-002,I work a 30-day rotation on a ship. Can I protect all 30 days as one trip? I don’t want to log in every week to renew anything.,synthetic
+FB-003,2026-12-05,Interview,Web,French,SRC-003,"My train was cancelled and I got home two days early. If I have a break booked, I want to end it and start earning days again today.",synthetic
+FB-004,2026-12-06,Support,iOS,Italian,SRC-004,I’m only going to miss tomorrow. My account shows one unused freeze already equipped. Will that cover one missed day and keep my count at 81?,synthetic
+FB-005,2026-12-07,Survey,Android,German,SRC-005,"I’m leaving for a five-day trek on Friday. Before I confirm a break, I want to know whether it would spend the two freezes I saved.",synthetic
+FB-006,2026-12-07,App review,iOS,Japanese,SRC-006,I’m on holiday and the last thing I want is a midnight warning about my streak. I’d still like to get my regular reminder after I’m home.,synthetic
+FB-007,2026-12-08,Interview,Android,French,SRC-007,I fly from Toronto to Tokyo on Monday. Which date counts as the first day if I schedule a learning break before boarding? Can the calendar tell me?,synthetic
+FB-008,2026-12-09,Support,Web,Portuguese,SRC-008,I got back from a cabin yesterday. Could you apply a planned break to the previous weekend and restore my old streak?,synthetic
+FB-009,2026-12-10,App review,Android,French,SRC-009,"I was away for weeks. My unit on directions is too hard, but I remember greetings. Can I review just what I’ve forgotten before I move on?",synthetic
+FB-010,2026-12-11,Survey,iOS,Spanish,SRC-010,I came back after the winter term and only need to brush up on past tense. Can I pick that topic myself without sitting a placement test?,synthetic
+FB-011,2026-12-11,Interview,iOS,French,SRC-011,After three months away I opened my French course and couldn’t follow it. I’d take a quick optional check to find my weak spots if it left my section and badges alone.,synthetic
+FB-012,2026-12-12,Support,Web,French,SRC-012,"I’m back from parental leave. If I try a refresher and get everything wrong, will I lose my completed lessons or my badges?",synthetic
+FB-013,2026-12-13,App review,Android,German,SRC-013,I’m restarting after a long break. Please don’t force me through another test. I want to continue right where I left off.,synthetic
+FB-014,2026-12-14,Survey,Web,Italian,SRC-014,I haven’t opened Italian in six months. I’d like the app to automatically offer me a refresher when I return. How long would I have to be away?,synthetic
+FB-015,2026-12-14,Interview,iOS,Japanese,SRC-015,My flight got in late and I dismissed the review prompt. I’d like to be able to find that optional check myself the following morning.,synthetic
+FB-016,2026-12-15,Support,Android,Spanish,SRC-016,I often get interrupted when I study. Could the refresher remember which questions I already answered so I can finish on another device?,synthetic
+FB-017,2026-12-16,Interview,iOS,French,SRC-017,At a Montréal café I froze when the cashier asked ‘Pour ici ou pour emporter ?’ Can I practise ordering lunch in Québec French and handle a follow-up question?,synthetic
+FB-018,2026-12-17,App review,Web,French,SRC-018,I need to rehearse introducing myself at a job interview in Montréal. A recruiter might ask me to describe my last project in French.,synthetic
+FB-019,2026-12-18,Survey,Android,French,SRC-019,I can ask for the metro in French but get lost when someone answers fast. Could I practise a Montréal route change with a station attendant?,synthetic
+FB-020,2026-12-18,Interview,Android,French,SRC-020,My meeting in Laval is next week. Can I rehearse rescheduling a meeting in Québec French and respond when my colleague suggests a different time?,synthetic
+FB-021,2026-12-19,Support,iOS,French,SRC-021,During my commute I can’t talk out loud. Could I reply to a conversation by typing instead of turning on the microphone?,synthetic
+FB-022,2026-12-20,App review,Android,French,SRC-022,"I’m going to Québec City. I’d like to hear the cashier’s line more slowly, then play it again at conversation speed.",synthetic
+FB-023,2026-12-21,Interview,Web,French,SRC-023,I’m preparing for a hotel check-in in Montréal. Can I choose Québec French myself without sharing my location?,synthetic
+FB-024,2026-12-21,Survey,iOS,French,SRC-024,I’d like to save recordings of my practice conversations so I can listen to my pronunciation again next month.,synthetic
+FB-025,2026-12-22,Support,Android,French,SRC-025,"I saw one equipped freeze at 9 pm on Tuesday. After missing only Wednesday, my streak showed zero on Thursday. I still see the same freeze. Can you check what happened?",synthetic
+FB-026,2026-12-23,Support,iOS,German,SRC-026,Yesterday I tapped Review on the web and finished one exercise. My iPhone then put me back two units. Both devices show the same account. Is that supposed to happen?,synthetic
+FB-027,2026-12-24,App review,Web,French,SRC-027,Can you make it stop doing that when I come back?,synthetic
+FB-028,2026-12-25,Survey,Android,French,SRC-028,I’m going away next month. Can you help me get ready?,synthetic
+FB-029,2026-12-25,Interview,iOS,French,SRC-011,After three months away I opened my French course and couldn’t follow it. I’d take a quick optional check to find my weak spots if it left my section and badges alone.,synthetic
+FB-030,2026-12-26,Interview,iOS,French,SRC-017,At a Montréal café I froze when the cashier asked ‘Pour ici ou pour emporter ?’ Can I practise ordering lunch in Québec French and handle a follow-up question?,synthetic

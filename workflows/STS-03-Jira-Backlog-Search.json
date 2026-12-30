@@ -1,0 +1,539 @@
+{
+  "name": "STS-03 | Jira Backlog Search",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "feedback_id"
+            },
+            {
+              "name": "source_ref"
+            },
+            {
+              "name": "category"
+            },
+            {
+              "name": "opportunity_id"
+            },
+            {
+              "name": "learner_need"
+            },
+            {
+              "name": "duplicate_of"
+            },
+            {
+              "name": "case_id"
+            },
+            {
+              "name": "draft_version",
+              "type": "number"
+            }
+          ]
+        }
+      },
+      "name": "Backlog request",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -928,
+        64
+      ],
+      "id": "12aa0003-1111-4111-8111-000000000001"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "RELINK_STS_02"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "feedback_id": "={{ $json.feedback_id }}",
+            "source_ref": "={{ $json.source_ref }}",
+            "category": "={{ $json.category }}",
+            "opportunity_id": "={{ $json.opportunity_id }}",
+            "learner_need": "={{ $json.learner_need }}",
+            "duplicate_of": "={{ $json.duplicate_of }}",
+            "case_id": "={{ $json.case_id }}",
+            "draft_version": "={{ $json.draft_version }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "feedback_id",
+              "displayName": "feedback_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "source_ref",
+              "displayName": "source_ref",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "category",
+              "displayName": "category",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "opportunity_id",
+              "displayName": "opportunity_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "learner_need",
+              "displayName": "learner_need",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "duplicate_of",
+              "displayName": "duplicate_of",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "case_id",
+              "displayName": "case_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "draft_version",
+              "displayName": "draft_version",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "name": "Read STS-02 evidence",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        -688,
+        64
+      ],
+      "alwaysOutputData": true,
+      "onError": "continueErrorOutput",
+      "id": "12aa0003-1111-4111-8111-000000000002"
+    },
+    {
+      "parameters": {
+        "jsCode": "// STS-02 checks the source, any supplied draft, decisions, and approved policy.\nconst req=$('Backlog request').first().json;\nconst rows=$input.all(), k=rows[0]?.json||{};\nconst base={feedback_id:req.feedback_id||'',source_ref:k.source_ref||req.source_ref||'',category:req.category||'',opportunity_id:req.opportunity_id||'',case_id:req.case_id||'',draft_version:req.draft_version??null,write_authorized:false,search_status:'not_run',target_issue_key:'',requires_pm_approval:true};\nfunction stop(status,action,reason,extra={}){return [{json:{...base,status,proposed_action:action,reason,...extra}}]}\nif(rows.length!==1||k.write_authorized!==false||k.feedback_id!==req.feedback_id)\n return stop('unknown','stop','Product evidence could not be verified. No Jira conclusion is available.');\nif(k.status==='duplicate')return stop('duplicate','skip_repeat','Count the source once. Do not submit a second comment.',{duplicate_of:req.duplicate_of||''});\nif(k.status==='needs_clarification')return stop('needs_clarification','clarify',k.message);\nif(!['retrieved','investigate','needs_pm_review'].includes(k.status))return stop(k.status||'unknown','stop',k.message||'Product evidence unavailable.');\nif(!k.source_ref||!k.feedback_text?.trim()||k.category!==req.category||k.opportunity_id!==req.opportunity_id||(req.source_ref&&k.source_ref!==req.source_ref)||!k.sections?.length||!k.current_rules?.length||!k.evidence_refs?.length)return stop('unknown','stop','Product evidence is incomplete or inconsistent.');\nconst issues=[...(k.conflicts||[]),...(k.gaps||[])];\nif(k.status==='needs_pm_review'||k.conflicts?.length||k.pm_questions?.length)\n return stop('needs_pm_review','ask_pm',issues.map(i=>i.description).join(' ')||'Resolve the product question first.',{pm_questions:k.pm_questions||[],evidence_refs:[...new Set(issues.flatMap(x=>x.refs||[]))]});\nif(k.category==='existing')return stop('existing','answer','Answer from the current product rules. No backlog change is needed.',{current_rules:k.current_rules});\nif((k.category==='potential_bug')!==(k.status==='investigate'))return stop('unknown','stop','Recheck the investigation status.');\nreturn [{json:{...base,status:'ready',feedback_text:k.feedback_text,learner_need:k.learner_need,policy_status:k.status}}];\n"
+      },
+      "name": "Check product decision",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -448,
+        48
+      ],
+      "id": "12aa0003-1111-4111-8111-000000000003"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "91000003-1111-4111-8111-000000000001",
+              "leftValue": "={{ $json.status === 'ready' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "Search needed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -192,
+        48
+      ],
+      "id": "12aa0003-1111-4111-8111-000000000004"
+    },
+    {
+      "parameters": {
+        "url": "https://api.atlassian.com/ex/jira/REPLACE_JIRA_CLOUD_ID/rest/api/3/search/jql",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "jql",
+              "value": "project = STS ORDER BY key ASC"
+            },
+            {
+              "name": "maxResults",
+              "value": "50"
+            },
+            {
+              "name": "fields",
+              "value": "summary,description,issuetype,status,labels,updated"
+            }
+          ]
+        },
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 15000
+        }
+      },
+      "name": "Search STS in Jira",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        64,
+        16
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1200,
+      "alwaysOutputData": true,
+      "onError": "continueErrorOutput",
+      "id": "12aa0003-1111-4111-8111-000000000005"
+    },
+    {
+      "parameters": {
+        "jsCode": "// A successful query must include the complete, verified pilot. Never use a partial result as evidence of absence.\nconst req=$('Check product decision').first().json, input=$input.all(), data=input[0]?.json||{};\nconst jql='project = STS ORDER BY key ASC';\nconst stop=reason=>[{json:{...req,status:'unknown',search_status:'incomplete',proposed_action:'stop',target_issue_key:'',jql,reason,write_authorized:false}}];\nif(input.length!==1||data.error||data.errorMessages?.length||data.warningMessages?.length||data.isLast!==true||data.nextPageToken||!Array.isArray(data.issues)||!data.issues.length)\n return stop('The Jira response is empty, partial or unavailable. Review access, errors and pagination before proposing a change.');\nfunction textOf(v){\n if(typeof v==='string')return v;\n if(!v||typeof v!=='object')return '';\n if(v.type==='text')return v.text||'';\n if(v.type==='hardBreak')return ' ';\n return (v.content||[]).map(textOf).join(v.type==='paragraph'?'':' ');\n}\nconst clean=v=>String(v||'').replace(/\\s+/g,' ').trim();\nconst items=[], keys=new Set();\nfor(const issue of data.issues){\n const f=issue?.fields||{}, key=issue?.key;\n if(!/^STS-[1-9]\\d*$/.test(key)||keys.has(key)||!clean(f.summary)||!f.status?.name||!f.issuetype?.name||!Array.isArray(f.labels)||!clean(textOf(f.description)))\n  return stop('Missing fields, a repeated key or an issue outside project STS. Verify the search scope.');\n keys.add(key);\n items.push({key,summary:clean(f.summary),description:clean(textOf(f.description)),type:f.issuetype.name,status:f.status.name,status_group:f.status.statusCategory?.key||'',labels:f.labels,updated:f.updated||null});\n}\n// Only the inventory check uses seed labels. They never determine a match.\nconst expected={\"seed01\": \"STS-1\", \"seed02\": \"STS-2\", \"seed03\": \"STS-3\", \"seed04\": \"STS-4\", \"seed05\": \"STS-5\", \"seed06\": \"STS-6\", \"seed07\": \"STS-7\", \"seed08\": \"STS-8\", \"seed09\": \"STS-9\", \"seed10\": \"STS-10\", \"seed11\": \"STS-11\", \"seed12\": \"STS-12\"};\nif(Object.entries(expected).some(([label,key])=>items.filter(i=>i.labels.includes(label)).length!==1||!items.some(i=>i.key===key&&i.labels.includes(label))))\n return stop('The verified project inventory is incomplete or its labels changed. Recheck Jira visibility and the baseline.');\nreturn [{json:{...req,jql,status:'complete',search_status:'complete',issue_count:items.length,items}}];\n"
+      },
+      "name": "Verify complete backlog",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        320,
+        0
+      ],
+      "id": "12aa0003-1111-4111-8111-000000000006"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "91000003-1111-4111-8111-000000000002",
+              "leftValue": "={{ $json.search_status === 'complete' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "Complete search?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        576,
+        0
+      ],
+      "id": "12aa0003-1111-4111-8111-000000000007"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Compare actions, context and exclusions in the controlled pilot. No model-generated JQL or ID-based routing.\nconst {items,...r}=$input.first().json;\nconst norm=s=>String(s||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[’‘]/g,\"'\").toLowerCase();\nconst q=norm(r.feedback_text);\nconst bug=r.category==='potential_bug';\nconst report=(status,proposed_action,reason,extra={})=>[{json:{...r,status,proposed_action,reason,...extra,write_authorized:false,requires_pm_approval:true}}];\nconst view=({key,summary,description,type,status,updated})=>({key,summary,description,type,status,updated});\nconst review=(reason,choices=[])=>report('needs_review','stop',reason,{candidates:choices.map(view)});\n// Each scope pairs a positive action in the title with corroborating detail from its description.\n// An unsupported issue or request is a review case.\nconst scopes=[\n ['lunch',/order lunch .*montreal cafe.*quebec french/,/cashier.*follow.up|follow.up.*cashier/,'Practise a lunch order and a follow-up at a Montréal café in Québec French.'],\n ['early',/end .*break early|return early|resume .*break early/,/resume today|last protected date/,'Resume earning streak days before a scheduled break ends.'],\n ['alerts',/mute .*warn|suspend .*alert|pause .*reminder/,/restore .*reminder|prior reminder/,'Pause warnings on protected days and restore the previous reminder setting.'],\n ['zone',/time zone|timezone/,/calendar|date labels/,'Show the account time zone to clarify calendar dates during travel.'],\n ['freeze',/missed day.*freeze|freeze.*missed day/,/ledger|displayed streak/,'Investigate a mismatch between an equipped freeze and the displayed streak.'],\n ['diagnostic',/optional .*check|optional .*diagnostic|voluntary assessment/,/skip .*diagnostic|missed skills/,'Offer a voluntary check from the review menu, allow skipping and preserve progress.'],\n ['explain',/reviewing and resetting|explain .*reset/,/explanation|wording change/,'Explain review and reset behaviour.'],\n ['welcome',/welcome .*course|curriculum update/,/course version|curriculum/,'Explain curriculum changes after a release.'],\n ['sync',/cross.device review|sync .*review/,/mismatch|displayed unit/,'Investigate saved versus displayed progress after a cross-device review.'],\n ['interview',/job interview|recruiter interview/,/recruiter|previous project/,'Rehearse a recruiter conversation about prior work in Québec French.'],\n ['playback',/slow.*playback|variable .*speed/,/replay|original speed/,'Replay a line slowly and return to normal speed within the same conversation.'],\n ['vocabulary',/lunch vocabulary|vocabulary cards/,/static vocabulary|translation/,'Review lunch translations on static vocabulary cards.'],\n ['hotel',/hotel check.in|hotel arrival/,/reservation|checkout/,'Practise hotel check-in with a manually chosen region.']\n];\nconst catalog={\"STS-1\":{\"summary\":\"End a scheduled break early\",\"type\":\"Story\",\"status\":\"To Do\",\"description\":\"SignalToStory synthetic case study. Reference seed01. A learner with a planned break can resume today from the calendar. Show the last protected date and keep already protected days unchanged. A second tap must not generate a second change. Related rule BR-004.\"},\"STS-2\":{\"summary\":\"Mute streak warnings during an active break\",\"type\":\"Story\",\"status\":\"To Do\",\"description\":\"SignalToStory synthetic case study. Reference seed02. Suspend streak warnings for protected dates. Restore the prior reminder setting on the next active day without enabling previously muted alerts. Related rule BR-005.\"},\"STS-3\":{\"summary\":\"Display the account time zone on the streak calendar\",\"type\":\"Task\",\"status\":\"To Do\",\"description\":\"SignalToStory synthetic case study. Reference seed03. Show the stored time zone near calendar dates before a learner travels. This task only changes date labels. It does not book a pause or grant protection. Related rule BR-002.\"},\"STS-4\":{\"summary\":\"Investigate one missed day with an unused freeze\",\"type\":\"Bug\",\"status\":\"To Do\",\"description\":\"SignalToStory synthetic case study. Reference seed04. Reproduce one missed day when a freeze showed as equipped beforehand. Compare the entitlement ledger with the displayed streak after sync. Record findings before proposing any repair. Related rule BR-001.\"},\"STS-5\":{\"summary\":\"Offer an optional check after time away\",\"type\":\"Story\",\"status\":\"To Do\",\"description\":\"SignalToStory synthetic case study. Reference seed05. From the review menu, let returning learners start or skip a short diagnostic and receive practice suggestions for missed skills. Preserve their course position and badges. Automatic triggering and topic selection without an assessment are outside this ticket. Related rule BR-011.\"},\"STS-6\":{\"summary\":\"Explain the difference between reviewing and resetting\",\"type\":\"Task\",\"status\":\"To Do\",\"description\":\"SignalToStory synthetic case study. Reference seed06. Add a short explanation beside the existing review menu. Explain what happens to prior lessons and awards. This wording change adds no new assessment. Related rule BR-012.\"},\"STS-7\":{\"summary\":\"Show a welcome card after a course content update\",\"type\":\"Story\",\"status\":\"To Do\",\"description\":\"SignalToStory synthetic case study. Reference seed07. Tell learners which units changed following a curriculum release. Base the card on course version, irrespective of the time since the learner last studied. Do not offer a re-entry test. Related rule BR-016.\"},\"STS-8\":{\"summary\":\"Check course position after a cross-device review\",\"type\":\"Bug\",\"status\":\"To Do\",\"description\":\"SignalToStory synthetic case study. Reference seed08. Reproduce a mismatch after a finished web review and an iOS sync. Compare the saved unit and the displayed unit. Do not reset the account as a workaround. Related rule BR-011.\"},\"STS-9\":{\"summary\":\"Practise a job interview in Québec French\",\"type\":\"Story\",\"status\":\"To Do\",\"description\":\"SignalToStory synthetic case study. Reference seed09. Let a learner introduce themselves and describe a previous project to a recruiter. Offer typed responses and use a linguist-reviewed dialogue with one follow-up. Related rule BR-021.\"},\"STS-10\":{\"summary\":\"Offer slower playback inside practice conversations\",\"type\":\"Story\",\"status\":\"To Do\",\"description\":\"SignalToStory synthetic case study. Reference seed10. Let the learner replay a line at a slower pace and return it to the original speed. Preserve the selected scenario, region and current turn. Related rule BR-022.\"},\"STS-11\":{\"summary\":\"Review lunch vocabulary cards for the French course\",\"type\":\"Task\",\"status\":\"To Do\",\"description\":\"SignalToStory synthetic case study. Reference seed11. Review translations of lunch items on static vocabulary cards. No regional speech, dialogue or interactive order is included in the scope. Related rule BR-021.\"},\"STS-12\":{\"summary\":\"Practise hotel check-in with a manually selected region\",\"type\":\"Story\",\"status\":\"To Do\",\"description\":\"SignalToStory synthetic case study. Reference seed12. Offer a reservation-name exchange and a request for a late checkout. Let learners choose Québec French from the region picker without using device location. Related rule BR-023.\"},\"STS-13\":{\"summary\":\"Order lunch at a Montréal café in Québec French\",\"type\":\"Story\",\"status\":\"To Do\",\"description\":\"As an adult beginner ordering lunch in Montréal, I want to practise ordering a sandwich and answering the cashier’s follow-up in Québec French so I can decide what to say when asked whether I am eating in or taking the order away.\\n\\n**Evidence**  FB-017 · SRC-017  “At a Montréal café I froze when the cashier asked ‘Pour ici ou pour emporter ?’ Can I practise ordering lunch in Québec French and handle a follow-up question?”\\n\\n**Current behaviour**  BR-025 · French vocabulary cards and general repetition exercises are available in the example course. A vocabulary card or a pronunciation drill does not provide a branching, region-specific conversation.\\n\\n**Proposed scope**  Add a two-turn exchange at a lunch counter to the mission player. Let the learner choose Québec French manually, type a reply and replay the character’s line.\\n\\n**Unchanged**  Keep vocabulary cards and repetition exercises unchanged. Require no GPS access. Retain no learner recording after the session.\\n\\n**Dependencies**  Curriculum must obtain a linguist’s approval for each Québec French script before release. Approval of this draft does not approve a script.\\n\\n**Acceptance criteria**\\n1. **Main path** · Given I manually chose Québec French and opened a reviewed conversation, when I order a sandwich, then the cashier asks “Pour ici ou pour emporter ?”. When I reply “Pour emporter”, the cashier acknowledges a takeaway order and the mission completes.\\n2. **Completion boundary** · Given I have given only the first response, when I leave before answering the follow-up, then the mission remains incomplete.\\n3. **Text and replay** · Given microphone and location access are off, when I replay the prompt slowly, restore normal speed and type my reply, then replay keeps the same turn and the typed reply advances the dialogue without a permission request.\\n4. **Unavailable content** · Given no reviewed script exists for this region and scenario, when I try to start the mission, then the app identifies the unavailable combination and offers a clearly named alternative or an exit. It awards no completion and labels no generic French content as Québec French.\\n5. **Privacy** · Given the mission used speech input, when the session ends, then no learner voice recording remains available after the session.\\n\\n**Approved pilot rules**\\nBR-021 · A regional dialogue requires review by a linguist for the selected locale before release. A story may be drafted while the content awaits review. Do not label generic French as Québec French.\\nBR-022 · Support a typed reply without microphone access and allow replay at a slower or original speed without advancing the dialogue.\\nBR-023 · Let the learner select the region manually. Never require a location permission or infer a locale from a trip.\\nBR-024 · The pilot must not retain learner voice recordings after the session. Do not offer replay of a learner recording after a session without a new approved decision.\\nBR-026 · A mission includes an initial response and at least one contextual follow-up. On an unsupported combination, offer a clearly named alternative or an exit. Do not mark an unfinished dialogue complete.\\n\\n**Approved decisions**\\nDEC-004 · Prioritize adult French practice for Montréal. Linguists must approve each Québec French script before release.\\nDEC-005 · Use manual region selection and do not archive learner audio after a mission.\\n\\n**Draft references**  PRD-003-S01, PRD-003-S02, PRD-003-S04, PRD-003-S05 (draft v0.9)\\n\\n**Backlog**  12 issues checked in STS. No direct match. STS-11 is related only. The lunch cards teach static translations. Ordering food and responding to a follow-up requires interactive dialogue.\"}};\nconst canon=v=>String(v??'').replace(/\\s+/g,' ').trim();\nconst altered=items.filter(i=>!catalog[i.key]||['summary','description','type','status'].some(k=>canon(catalog[i.key][k])!==canon(i[k])));\nif(items.length!==Object.keys(catalog).length||altered.length||!items.some(i=>i.key==='STS-13'&&i.labels.includes('REPLACE_VERIFIED_STS13_LABEL'))||items.filter(i=>i.labels.includes('REPLACE_VERIFIED_STS13_LABEL')).length!==1)return review('The STS inventory or a reviewed issue changed. Check coverage before taking action.',altered);\nconst inventory=items.map(i=>({...i,kinds:scopes.filter(([,title,detail])=>title.test(norm(i.summary))&&detail.test(norm(i.description))).map(a=>a[0])}));\nconst unclear=inventory.filter(i=>i.kinds.length!==1);\nif(unclear.length)return review('The backlog includes an unfamiliar or overlapping scope. Review these items before deciding coverage.',unclear);\nconst tests=bug?[\n ['freeze',/freeze|streak protection/],['sync',/iphone|ios|sync|devices|web.*review|review.*web/]\n]:[\n ['early',/early|cut .*break short|end .*break.*today|resume .*ahead/],\n ['alerts',/warning|remind|notification|alert/],\n ['zone',/time ?zone|which date|what date|calendar.*(travel|local)|local time/],\n ['balance',/spend .*freeze|freeze balance|consume .*freeze|how many freezes/],\n ['schedule',/choose .*days .*advance|schedule .*days|book .*week|future dates|plan .*dates/],\n ['direct',/pick .*topic|choose .*topic|past tense|without .*placement test/],\n ['continue',/answered.*device|finish .*device|resume .*device|switch devices/],\n ['diagnostic',/optional (?:quick )?(check|diagnostic)|weak spots|forgotten|don't force.*test|skip .*test|skip .*assessment|dismissed .*review|voluntary check|check .*weak|find .*gaps/],\n ['interview',/interview|recruiter/],['hotel',/hotel|late checkout/],\n ['playback',/slowly|slow(?:er| down)|playback speed|replay .*speed/],\n ['lunch',/order(?:ing)? (?:a |my )?(?:lunch|meal|sandwich|coffee)|cafe.*follow.up/],\n ['transport',/metro|station attendant|route change|train station/],\n ['meeting',/reschedul|move .*meeting/],\n ['typing',/typing|type .*response|text instead|reply .*text/],\n ['vocabulary',/vocabulary cards/],['welcome',/curriculum release|course content update/],['explain',/explain .*review.*reset/]\n];\nconst intents=tests.filter(([,re])=>re.test(q)).map(([id])=>id);\nif(intents.length!==1)return review('The source has multiple possible needs or falls outside the reviewed pilot. Clarify before proposing any change.');\nconst intent=intents[0];\nconst found=inventory.filter(i=>i.kinds.includes(intent));\nif(found.length>1)return review('More than one item may cover this need. Ask the PM which one to use.',found);\nif(found.length===1){\n const i=found[0];\n if((i.type==='Bug')!==bug||i.status_group==='done'||/closed|done|resolved|cancelled/i.test(i.status))return review('Review the issue type and lifecycle status with the PM before attaching evidence.',found);\n const why=scopes.find(x=>x[0]===intent)[3];\n return report(bug?'investigate':'match',bug?'investigate':'propose_comment',why+(bug?' Verify the discrepancy before concluding there is a defect.':' Recommend adding this source to the existing issue after PM approval.'),{target_issue_key:i.key,match:view(i)});\n}\nif(bug)return review('An investigation is required. No investigation ticket was verified.');\nconst contrasts={\n schedule:['zone','A calendar label cannot reserve future dates or protect a streak.'],\n balance:['zone','Calendar date labels do not preview freeze consumption.'],\n direct:['diagnostic','The voluntary diagnostic explicitly excludes direct topic selection without a test.'],\n continue:['sync','A sync investigation covers a displayed progress discrepancy. Resuming unfinished questions across devices is a separate need.'],\n lunch:['vocabulary','The lunch cards teach static translations. Ordering food and responding to a follow-up requires interactive dialogue.'],\n transport:['hotel','Hotel check-in does not cover a transit route change.'],\n meeting:['interview','Rescheduling a meeting requires a different exchange from a recruiter interview.'],\n typing:['interview','Typed responses in one interview do not provide a general typing mode across scenarios.']\n};\nconst contrast=contrasts[intent];if(!contrast)return review('No supported comparison was found.');\nconst near=inventory.filter(i=>i.kinds.includes(contrast[0]));\nif(near.length!==1)return review('The closest related issue has changed. Review scope manually.',near);\nreturn report('no_match','draft_story',contrast[1],{related_only:view(near[0])});\n"
+      },
+      "name": "Compare learner need",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        832,
+        -16
+      ],
+      "id": "12aa0003-1111-4111-8111-000000000008"
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all();"
+      },
+      "name": "Return product decision",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -192,
+        304
+      ],
+      "id": "12aa0003-1111-4111-8111-000000000009"
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all();"
+      },
+      "name": "Return incomplete search",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        576,
+        304
+      ],
+      "id": "12aa0003-1111-4111-8111-000000000010"
+    },
+    {
+      "parameters": {
+        "jsCode": "const req=$('Backlog request').first().json;return [{json:{feedback_id:req.feedback_id||'',source_ref:req.source_ref||'',opportunity_id:req.opportunity_id||'',category:req.category||'',case_id:req.case_id||'',draft_version:req.draft_version??null,search_status:'not_run',status:'unknown',target_issue_key:'',write_authorized:false,requires_pm_approval:true,proposed_action:'stop',reason:'Check STS-02 and its data sources. No match decision is possible.'}}];"
+      },
+      "name": "Evidence unavailable",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -688,
+        304
+      ],
+      "id": "12aa0003-1111-4111-8111-000000000011"
+    },
+    {
+      "parameters": {
+        "jsCode": "const req=$('Backlog request').first().json;return [{json:{feedback_id:req.feedback_id||'',source_ref:req.source_ref||'',opportunity_id:req.opportunity_id||'',category:req.category||'',case_id:req.case_id||'',draft_version:req.draft_version??null,search_status:'failed',status:'unknown',target_issue_key:'',write_authorized:false,requires_pm_approval:true,proposed_action:'stop',reason:'The Jira read failed. Check credentials, permissions and execution details. No match decision is possible.'}}];"
+      },
+      "name": "Jira unavailable",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        112,
+        304
+      ],
+      "id": "12aa0003-1111-4111-8111-000000000012"
+    },
+    {
+      "parameters": {
+        "content": "## 1 · Check one learner request\nUse the result from STS-01. STS-02 checks the original report, product rules, decisions and any supplied case version.\n\nA repeat, an unclear request, a policy conflict or an existing capability stops here. A possible defect remains an investigation.",
+        "height": 215,
+        "width": 665,
+        "color": 5
+      },
+      "name": "Start with the learner",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -992,
+        -272
+      ],
+      "id": "12aa0003-1111-4111-8111-000000000013"
+    },
+    {
+      "parameters": {
+        "content": "## 2 · Search the private STS project\nUse the saved Basic Auth credential with Jira work read access. Only the fixed project query goes to Atlassian. No learner text is sent.\n\nThe pilot reads up to 50 issues. If there is another page or a missing baseline item, stop for review. Read errors allow two retries.",
+        "height": 230,
+        "width": 670,
+        "color": 4
+      },
+      "name": "Search read only",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -288,
+        -304
+      ],
+      "id": "12aa0003-1111-4111-8111-000000000014"
+    },
+    {
+      "parameters": {
+        "content": "## 3 · Compare the actual task\nCheck the learner’s original words against the Jira summary and description. Similar topics can describe different actions. An unknown scope or multiple candidates require review.\n\nAny Jira change needs separate PM approval. This workflow can only recommend an action.",
+        "height": 235,
+        "width": 640,
+        "color": 6
+      },
+      "name": "Make a recommendation",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        432,
+        -320
+      ],
+      "id": "12aa0003-1111-4111-8111-000000000015"
+    }
+  ],
+  "connections": {
+    "Backlog request": {
+      "main": [
+        [
+          {
+            "node": "Read STS-02 evidence",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read STS-02 evidence": {
+      "main": [
+        [
+          {
+            "node": "Check product decision",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Evidence unavailable",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check product decision": {
+      "main": [
+        [
+          {
+            "node": "Search needed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search needed?": {
+      "main": [
+        [
+          {
+            "node": "Search STS in Jira",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return product decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search STS in Jira": {
+      "main": [
+        [
+          {
+            "node": "Verify complete backlog",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Jira unavailable",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify complete backlog": {
+      "main": [
+        [
+          {
+            "node": "Complete search?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Complete search?": {
+      "main": [
+        [
+          {
+            "node": "Compare learner need",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return incomplete search",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false,
+    "callerPolicy": "workflowsFromSameOwner"
+  }
+}

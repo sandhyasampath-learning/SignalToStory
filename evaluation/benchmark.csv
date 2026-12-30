@@ -1,0 +1,4 @@
+feedback_id,source_ref,manual_s,n8n_s,pm_review_s,assisted_total_s,manual_action,assisted_action,manual_rating,assisted_rating,ai_edited,approval_recorded,jira_writes,required_rule_ids,manual_rule_ids,assisted_rule_ids
+FB-007,SRC-007,376.701,16.765,8.257,25.022,add_comment,add_comment,ready,ready,false,No,0,BR-002,BR-001 BR-002,BR-001 BR-002
+FB-009,SRC-009,387.267,16.301,2.833,19.134,add_comment,add_comment,ready,ready,false,No,0,BR-013,BR-011 BR-013,BR-011 BR-013
+FB-020,SRC-020,3524.142,19.194,3.033,22.227,create_story,create_story,ready,ready,false,No,0,BR-021 BR-026,BR-025 BR-021 BR-022 BR-023 BR-024 BR-026,BR-025 BR-021 BR-022 BR-023 BR-024 BR-026

@@ -1,0 +1,901 @@
+{
+  "name": "STS-04 | Jira Action Check",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "case_id"
+            },
+            {
+              "name": "draft_version",
+              "type": "number"
+            }
+          ]
+        }
+      },
+      "name": "Case and version",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -1824,
+        112
+      ],
+      "id": "12aa0004-1111-4111-8111-000000000001"
+    },
+    {
+      "parameters": {},
+      "name": "Read-only rehearsal",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -1824,
+        -64
+      ],
+      "id": "12aa0004-1111-4111-8111-000000000002"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{json:{case_id:'STS-SRC-017',draft_version:1}}];"
+      },
+      "name": "Example FB-017 v1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1600,
+        -64
+      ],
+      "id": "12aa0004-1111-4111-8111-000000000003"
+    },
+    {
+      "parameters": {
+        "jsCode": "// This read-only workflow accepts only a case and a positive integer version.\nconst input=$input.all();\nconst q=input[0]?.json||{}, allowed=['case_id','draft_version'];\nconst valid=input.length===1 && /^STS-SRC-\\d{3,}$/.test(q.case_id||'') && typeof q.case_id==='string' && Number.isSafeInteger(q.draft_version)&&q.draft_version>0 && Object.keys(q).every(k=>allowed.includes(k));\nreturn [{json:valid?{case_id:q.case_id,draft_version:q.draft_version,status:'lookup',write_authorized:false}:{status:'invalid_request',reason:'Supply one saved case ID and its numeric version only.',write_authorized:false}}];\n"
+      },
+      "name": "Check request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1360,
+        80
+      ],
+      "id": "12aa0004-1111-4111-8111-000000000004"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "91000004-1111-4111-8111-000000000001",
+              "leftValue": "={{ $json.status === 'lookup' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "One case?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -1120,
+        80
+      ],
+      "id": "12aa0004-1111-4111-8111-000000000005"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "sts_cases"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "case_id",
+              "keyValue": "={{ $('Check request').first().json.case_id }}"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "name": "Read all versions",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        -880,
+        64
+      ],
+      "alwaysOutputData": true,
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000,
+      "onError": "continueErrorOutput",
+      "id": "12aa0004-1111-4111-8111-000000000006"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "sts_approvals"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "case_id",
+              "keyValue": "={{ $('Check request').first().json.case_id }}"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "name": "Read approval history",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        -640,
+        48
+      ],
+      "alwaysOutputData": true,
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000,
+      "onError": "continueErrorOutput",
+      "id": "12aa0004-1111-4111-8111-000000000007"
+    },
+    {
+      "parameters": {
+        "jsCode": "// An approved draft is evidence for a future review. It never grants a Jira write.\nconst q=$('Check request').first().json;\nconst onlyRows=rows=>rows.map(r=>r.json).filter(r=>r&&Object.keys(r).length);\nconst cases=onlyRows($('Read all versions').all()).sort((a,b)=>a.draft_version-b.draft_version);\nconst events=onlyRows($input.all()).sort((a,b)=>a.id-b.id);\nconst stop=(status,reason)=>[{json:{...q,status,reason,write_authorized:false}}];\nconst nonempty=s=>typeof s==='string'&&!!s.trim(), blank=s=>s===''||s==null;\nconst last=cases.at(-1);\nif(!last)return stop('case_missing','No matching case. Verify the original feedback and saved draft.');\nif(last.draft_version!==q.draft_version)return stop('version_changed','A different version is current. Return to the latest draft for fresh approval.');\nif(last.case_id!=='STS-'+last.source_ref||!/^FB-\\d{3,}$/.test(last.feedback_id)||!/^OPP-00[123]$/.test(last.opportunity_id))return stop('source_mismatch','The source and case identity do not match.');\nif(cases.some((r,n)=>r.case_id!==q.case_id||r.draft_version!==n+1||r.feedback_id!==last.feedback_id||r.source_ref!==last.source_ref||r.opportunity_id!==last.opportunity_id||!Number.isSafeInteger(r.id)))return stop('ambiguous_version','The version history is incomplete or inconsistent.');\nif(cases.some(r=>!blank(r.verified_result))||events.some(r=>!blank(r.consumed_at)))return stop('prior_outcome','There is a prior receipt or used decision. Check the existing Jira outcome before any other action.');\nif(cases.some(r=>!blank(r.last_error)))return stop('reconcile','A prior error is unresolved. Verify the case before continuing.');\nif(last.stage!=='approved')return stop('not_approved','Only the current approved content can be checked.');\nif(!nonempty(last.draft_text)||!nonempty(last.action_marker)||!last.action_marker.startsWith(q.case_id+'-v'+q.draft_version+'-')||!/^STS-SRC-\\d{3,}-v[1-9]\\d*-\\d+$/.test(last.action_marker))return stop('invalid_draft','Check version, marker and saved text.');\nconst story=last.proposed_action==='create_story',comment=last.proposed_action==='add_comment',target=last.target_issue_key||'';\nconst header=last.draft_text.split('\\n')[0];\nif(!(story&&blank(last.target_issue_key)&&header==='Create a new story · Jira project STS · Story'&&last.draft_text.includes('**Acceptance criteria**')||comment&&/^STS-[1-9]\\d*$/.test(target)&&header.startsWith('Add one evidence comment · Jira '+target+' · ')&&last.draft_text.includes('Review reference · '+last.action_marker)))return stop('target_changed','The intended action and destination do not agree with the saved text. Request a new review.');\nlet refs;\ntry{refs=JSON.parse(last.evidence_refs)}catch{}\nconst doc=last.opportunity_id.replace('OPP','PRD')+'-S';\nif(!Array.isArray(refs)||!refs.length||new Set(refs).size!==refs.length||!refs.every(x=>nonempty(x)&&/^(?:(?:FB|SRC|BR|DEC)-\\d{3,}|PRD-\\d{3}-S\\d\\d|STS-[1-9]\\d*)$/.test(x))||!refs.includes(last.feedback_id)||!refs.includes(last.source_ref)||!refs.some(x=>x.startsWith(doc))||!refs.some(x=>x.startsWith('BR-'))||refs.filter(x=>x.startsWith('STS-')).length!==1||!refs.every(x=>last.draft_text.includes(x)))return stop('evidence_mismatch','The reference list and saved text disagree. Return to PM review.');\nconst comparison=refs.find(x=>x.startsWith('STS-'));\nif(comment&&comparison!==target||story&&!last.draft_text.includes(comparison+' is related only.'))return stop('target_changed','The saved Jira comparison changed.');\nif(events.some(e=>!Number.isSafeInteger(e.id)||!Number.isSafeInteger(e.draft_version)||e.draft_version<1||e.draft_version>q.draft_version||e.case_id!==q.case_id))return stop('history_mismatch','Decision history is inconsistent.');\nconst decisions=events.filter(e=>e.draft_version===q.draft_version);\nconst receipt=decisions.at(-1);\nif(!receipt||receipt.decision_status!=='approved'||decisions.filter(e=>e.decision_status==='approved').length!==1||decisions.slice(0,-1).some(e=>e.decision_status!=='held'))return stop('approval_missing','Exactly one current content approval is needed. Check the latest review.');\nif(decisions.some(e=>e.decision_kind!=='draft_content'||e.proposed_action!==last.proposed_action||(e.target_issue_key||'')!==target||e.exact_draft!==last.draft_text||!nonempty(e.reviewer_ref)||!Number.isFinite(Date.parse(e.decided_at))||!nonempty(e.approval_id)||!e.approval_id.startsWith(last.action_marker+'-')||!/^\\d+$/.test(e.approval_id.slice(last.action_marker.length+1))))return stop('approval_mismatch','Content, version, action, target or review reference changed. Obtain a new decision.');\nconst latest={case_id:q.case_id,draft_version:q.draft_version,feedback_id:last.feedback_id,source_ref:last.source_ref,opportunity_id:last.opportunity_id,action:last.proposed_action,target,comparison,marker:last.action_marker,approval_id:receipt.approval_id,draft:last.draft_text,refs,reviewer:receipt.reviewer_ref,decided_at:receipt.decided_at,case_row:last.id,event_row:receipt.id};\nreturn [{json:{...latest,status:'content_verified',write_authorized:false}}];\n"
+      },
+      "name": "Check approval",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -400,
+        32
+      ],
+      "id": "12aa0004-1111-4111-8111-000000000008"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "91000004-1111-4111-8111-000000000002",
+              "leftValue": "={{ $json.status === 'content_verified' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "Current content?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -160,
+        32
+      ],
+      "id": "12aa0004-1111-4111-8111-000000000009"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "RELINK_STS_01"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "feedback_id": "={{ $json.feedback_id }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "feedback_id",
+              "displayName": "feedback_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "name": "Classify again via STS-01",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        80,
+        16
+      ],
+      "alwaysOutputData": true,
+      "onError": "continueErrorOutput",
+      "id": "12aa0004-1111-4111-8111-000000000010"
+    },
+    {
+      "parameters": {
+        "jsCode": "const saved=$('Check approval').first().json;\nconst arr=$input.all(), r=arr[0]?.json||{};\nconst stop=reason=>[{json:{case_id:saved.case_id,draft_version:saved.draft_version,status:'source_changed',reason,write_authorized:false}}];\nif(arr.length!==1||r.error||['feedback_id','source_ref','opportunity_id'].some(k=>r[k]!==saved[k])||r.duplicate_of||!['new_feature','enhancement'].includes(r.category)||typeof r.learner_need!=='string'||!r.learner_need.trim()||!r.feedback_text?.trim()||!saved.draft.includes('“'+r.feedback_text+'”'))return stop('The current learner report or its classification needs a new review.');\nreturn [{json:{feedback_id:r.feedback_id,source_ref:r.source_ref,opportunity_id:r.opportunity_id,category:r.category,learner_need:r.learner_need,feedback_text:r.feedback_text,duplicate_of:'',status:'verified',write_authorized:false}}];\n"
+      },
+      "name": "Match original report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        320,
+        0
+      ],
+      "id": "12aa0004-1111-4111-8111-000000000011"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "91000004-1111-4111-8111-000000000003",
+              "leftValue": "={{ $json.status === 'verified' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "Same source?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        560,
+        0
+      ],
+      "id": "12aa0004-1111-4111-8111-000000000012"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "RELINK_STS_03"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "feedback_id": "={{ $json.feedback_id }}",
+            "source_ref": "={{ $json.source_ref }}",
+            "category": "={{ $json.category }}",
+            "opportunity_id": "={{ $json.opportunity_id }}",
+            "learner_need": "={{ $json.learner_need }}",
+            "duplicate_of": "={{ $json.duplicate_of }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "feedback_id",
+              "displayName": "feedback_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "source_ref",
+              "displayName": "source_ref",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "category",
+              "displayName": "category",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "opportunity_id",
+              "displayName": "opportunity_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "learner_need",
+              "displayName": "learner_need",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "duplicate_of",
+              "displayName": "duplicate_of",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "name": "Refresh Jira via STS-03",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        800,
+        -16
+      ],
+      "alwaysOutputData": true,
+      "onError": "continueErrorOutput",
+      "id": "12aa0004-1111-4111-8111-000000000013"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "sts_cases"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "case_id",
+              "keyValue": "={{ $('Check request').first().json.case_id }}"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "name": "Reload versions",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1040,
+        -32
+      ],
+      "alwaysOutputData": true,
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000,
+      "onError": "continueErrorOutput",
+      "id": "12aa0004-1111-4111-8111-000000000014"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "sts_approvals"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "case_id",
+              "keyValue": "={{ $('Check request').first().json.case_id }}"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "name": "Reload decisions",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1280,
+        -48
+      ],
+      "alwaysOutputData": true,
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000,
+      "onError": "continueErrorOutput",
+      "id": "12aa0004-1111-4111-8111-000000000015"
+    },
+    {
+      "parameters": {
+        "jsCode": "// An approved draft is evidence for a future review. It never grants a Jira write.\nconst q=$('Check request').first().json;\nconst onlyRows=rows=>rows.map(r=>r.json).filter(r=>r&&Object.keys(r).length);\nconst cases=onlyRows($('Reload versions').all()).sort((a,b)=>a.draft_version-b.draft_version);\nconst events=onlyRows($input.all()).sort((a,b)=>a.id-b.id);\nconst stop=(status,reason)=>[{json:{...q,status,reason,write_authorized:false}}];\nconst nonempty=s=>typeof s==='string'&&!!s.trim(), blank=s=>s===''||s==null;\nconst last=cases.at(-1);\nif(!last)return stop('case_missing','No matching case. Verify the original feedback and saved draft.');\nif(last.draft_version!==q.draft_version)return stop('version_changed','A different version is current. Return to the latest draft for fresh approval.');\nif(last.case_id!=='STS-'+last.source_ref||!/^FB-\\d{3,}$/.test(last.feedback_id)||!/^OPP-00[123]$/.test(last.opportunity_id))return stop('source_mismatch','The source and case identity do not match.');\nif(cases.some((r,n)=>r.case_id!==q.case_id||r.draft_version!==n+1||r.feedback_id!==last.feedback_id||r.source_ref!==last.source_ref||r.opportunity_id!==last.opportunity_id||!Number.isSafeInteger(r.id)))return stop('ambiguous_version','The version history is incomplete or inconsistent.');\nif(cases.some(r=>!blank(r.verified_result))||events.some(r=>!blank(r.consumed_at)))return stop('prior_outcome','There is a prior receipt or used decision. Check the existing Jira outcome before any other action.');\nif(cases.some(r=>!blank(r.last_error)))return stop('reconcile','A prior error is unresolved. Verify the case before continuing.');\nif(last.stage!=='approved')return stop('not_approved','Only the current approved content can be checked.');\nif(!nonempty(last.draft_text)||!nonempty(last.action_marker)||!last.action_marker.startsWith(q.case_id+'-v'+q.draft_version+'-')||!/^STS-SRC-\\d{3,}-v[1-9]\\d*-\\d+$/.test(last.action_marker))return stop('invalid_draft','Check version, marker and saved text.');\nconst story=last.proposed_action==='create_story',comment=last.proposed_action==='add_comment',target=last.target_issue_key||'';\nconst header=last.draft_text.split('\\n')[0];\nif(!(story&&blank(last.target_issue_key)&&header==='Create a new story · Jira project STS · Story'&&last.draft_text.includes('**Acceptance criteria**')||comment&&/^STS-[1-9]\\d*$/.test(target)&&header.startsWith('Add one evidence comment · Jira '+target+' · ')&&last.draft_text.includes('Review reference · '+last.action_marker)))return stop('target_changed','The intended action and destination do not agree with the saved text. Request a new review.');\nlet refs;\ntry{refs=JSON.parse(last.evidence_refs)}catch{}\nconst doc=last.opportunity_id.replace('OPP','PRD')+'-S';\nif(!Array.isArray(refs)||!refs.length||new Set(refs).size!==refs.length||!refs.every(x=>nonempty(x)&&/^(?:(?:FB|SRC|BR|DEC)-\\d{3,}|PRD-\\d{3}-S\\d\\d|STS-[1-9]\\d*)$/.test(x))||!refs.includes(last.feedback_id)||!refs.includes(last.source_ref)||!refs.some(x=>x.startsWith(doc))||!refs.some(x=>x.startsWith('BR-'))||refs.filter(x=>x.startsWith('STS-')).length!==1||!refs.every(x=>last.draft_text.includes(x)))return stop('evidence_mismatch','The reference list and saved text disagree. Return to PM review.');\nconst comparison=refs.find(x=>x.startsWith('STS-'));\nif(comment&&comparison!==target||story&&!last.draft_text.includes(comparison+' is related only.'))return stop('target_changed','The saved Jira comparison changed.');\nif(events.some(e=>!Number.isSafeInteger(e.id)||!Number.isSafeInteger(e.draft_version)||e.draft_version<1||e.draft_version>q.draft_version||e.case_id!==q.case_id))return stop('history_mismatch','Decision history is inconsistent.');\nconst decisions=events.filter(e=>e.draft_version===q.draft_version);\nconst receipt=decisions.at(-1);\nif(!receipt||receipt.decision_status!=='approved'||decisions.filter(e=>e.decision_status==='approved').length!==1||decisions.slice(0,-1).some(e=>e.decision_status!=='held'))return stop('approval_missing','Exactly one current content approval is needed. Check the latest review.');\nif(decisions.some(e=>e.decision_kind!=='draft_content'||e.proposed_action!==last.proposed_action||(e.target_issue_key||'')!==target||e.exact_draft!==last.draft_text||!nonempty(e.reviewer_ref)||!Number.isFinite(Date.parse(e.decided_at))||!nonempty(e.approval_id)||!e.approval_id.startsWith(last.action_marker+'-')||!/^\\d+$/.test(e.approval_id.slice(last.action_marker.length+1))))return stop('approval_mismatch','Content, version, action, target or review reference changed. Obtain a new decision.');\nconst latest={case_id:q.case_id,draft_version:q.draft_version,feedback_id:last.feedback_id,source_ref:last.source_ref,opportunity_id:last.opportunity_id,action:last.proposed_action,target,comparison,marker:last.action_marker,approval_id:receipt.approval_id,draft:last.draft_text,refs,reviewer:receipt.reviewer_ref,decided_at:receipt.decided_at,case_row:last.id,event_row:receipt.id};\nreturn [{json:{...latest,status:'content_verified',write_authorized:false}}];\n"
+      },
+      "name": "Check again after search",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1520,
+        -64
+      ],
+      "id": "12aa0004-1111-4111-8111-000000000016"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Compare again after the external reads. No output here is authorized for use as a write.\nconst start=$('Check approval').first().json, end=$input.first().json;\nconst base={case_id:start.case_id,draft_version:start.draft_version,feedback_id:start.feedback_id,project:'STS',action_reviewed:start.action,target_reviewed:start.target,marker:start.marker,content_approval_id:start.approval_id};\nconst out=(status,reason,extra={})=>[{json:{...base,status,reason,...extra,write_authorized:false,jira_written:false}}];\nif(end.status!=='content_verified'||Object.keys(start).some(k=>JSON.stringify(end[k])!==JSON.stringify(start[k])))return out('review_changed','The saved review changed during the check. Reload the latest case.');\nconst f=$('Match original report').first().json,results=$('Refresh Jira via STS-03').all(),b=results[0]?.json||{};\nconst unknown=()=>out('coverage_unknown','Jira or product checks were incomplete. Coverage is unknown. Stop and investigate.');\nif(results.length!==1||b.error||b.write_authorized!==false||b.requires_pm_approval!==true||b.feedback_id!==f.feedback_id)return unknown();\nif(b.status==='needs_pm_review')return out('policy_review','A product decision is unresolved. Resolve the issue and review the draft again.',{decision_refs:b.evidence_refs||[]});\nif(b.search_status!=='complete'||b.policy_status!=='retrieved'||b.jql!=='project = STS ORDER BY key ASC'||!Number.isInteger(b.issue_count)||b.issue_count<12||b.issue_count>50||['feedback_text','source_ref','opportunity_id','category'].some(k=>b[k]!==f[k]))return unknown();\nconst ticket=v=>v&&/^STS-[1-9]\\d*$/.test(v.key)&&v.summary?.trim()&&v.description?.trim()&&v.status?.trim();\nconst count={issues_checked:b.issue_count};\nif(b.status==='needs_review'){\n const keys=(Array.isArray(b.candidates)?b.candidates:[]).filter(ticket).map(x=>x.key);\n return out('backlog_review','Jira returned unfamiliar or overlapping work. Review the candidates and obtain a fresh decision before changing the action.',{...count,candidates:keys});\n}\nconst found=b.status==='match'&&b.proposed_action==='propose_comment'&&ticket(b.match)&&b.match.key===b.target_issue_key;\nconst free=b.status==='no_match'&&b.proposed_action==='draft_story'&&ticket(b.related_only)&&!b.target_issue_key;\nif(!found&&!free)return unknown();\nif(start.action==='create_story'&&found)return out('possible_duplicate','A matching issue was found. Stop creation. Show the PM the overlap and request separate approval for any proposed comment.',{...count,matching_key:b.match.key,summary:b.match.summary});\nif(start.action==='add_comment'&&(!found||b.match.key!==start.target))return out('target_changed','The original destination no longer matches. Do not redirect the comment or create a story. Request fresh review.',{...count,current_match:found?b.match.key:''});\nconst item=found?b.match:b.related_only;\nconst baseline={\"STS-1\":{\"summary\":\"End a scheduled break early\",\"type\":\"Story\",\"status\":\"To Do\",\"description\":\"SignalToStory synthetic case study. Reference seed01. A learner with a planned break can resume today from the calendar. Show the last protected date and keep already protected days unchanged. A second tap must not generate a second change. Related rule BR-004.\"},\"STS-2\":{\"summary\":\"Mute streak warnings during an active break\",\"type\":\"Story\",\"status\":\"To Do\",\"description\":\"SignalToStory synthetic case study. Reference seed02. Suspend streak warnings for protected dates. Restore the prior reminder setting on the next active day without enabling previously muted alerts. Related rule BR-005.\"},\"STS-3\":{\"summary\":\"Display the account time zone on the streak calendar\",\"type\":\"Task\",\"status\":\"To Do\",\"description\":\"SignalToStory synthetic case study. Reference seed03. Show the stored time zone near calendar dates before a learner travels. This task only changes date labels. It does not book a pause or grant protection. Related rule BR-002.\"},\"STS-4\":{\"summary\":\"Investigate one missed day with an unused freeze\",\"type\":\"Bug\",\"status\":\"To Do\",\"description\":\"SignalToStory synthetic case study. Reference seed04. Reproduce one missed day when a freeze showed as equipped beforehand. Compare the entitlement ledger with the displayed streak after sync. Record findings before proposing any repair. Related rule BR-001.\"},\"STS-5\":{\"summary\":\"Offer an optional check after time away\",\"type\":\"Story\",\"status\":\"To Do\",\"description\":\"SignalToStory synthetic case study. Reference seed05. From the review menu, let returning learners start or skip a short diagnostic and receive practice suggestions for missed skills. Preserve their course position and badges. Automatic triggering and topic selection without an assessment are outside this ticket. Related rule BR-011.\"},\"STS-6\":{\"summary\":\"Explain the difference between reviewing and resetting\",\"type\":\"Task\",\"status\":\"To Do\",\"description\":\"SignalToStory synthetic case study. Reference seed06. Add a short explanation beside the existing review menu. Explain what happens to prior lessons and awards. This wording change adds no new assessment. Related rule BR-012.\"},\"STS-7\":{\"summary\":\"Show a welcome card after a course content update\",\"type\":\"Story\",\"status\":\"To Do\",\"description\":\"SignalToStory synthetic case study. Reference seed07. Tell learners which units changed following a curriculum release. Base the card on course version, irrespective of the time since the learner last studied. Do not offer a re-entry test. Related rule BR-016.\"},\"STS-8\":{\"summary\":\"Check course position after a cross-device review\",\"type\":\"Bug\",\"status\":\"To Do\",\"description\":\"SignalToStory synthetic case study. Reference seed08. Reproduce a mismatch after a finished web review and an iOS sync. Compare the saved unit and the displayed unit. Do not reset the account as a workaround. Related rule BR-011.\"},\"STS-9\":{\"summary\":\"Practise a job interview in Québec French\",\"type\":\"Story\",\"status\":\"To Do\",\"description\":\"SignalToStory synthetic case study. Reference seed09. Let a learner introduce themselves and describe a previous project to a recruiter. Offer typed responses and use a linguist-reviewed dialogue with one follow-up. Related rule BR-021.\"},\"STS-10\":{\"summary\":\"Offer slower playback inside practice conversations\",\"type\":\"Story\",\"status\":\"To Do\",\"description\":\"SignalToStory synthetic case study. Reference seed10. Let the learner replay a line at a slower pace and return it to the original speed. Preserve the selected scenario, region and current turn. Related rule BR-022.\"},\"STS-11\":{\"summary\":\"Review lunch vocabulary cards for the French course\",\"type\":\"Task\",\"status\":\"To Do\",\"description\":\"SignalToStory synthetic case study. Reference seed11. Review translations of lunch items on static vocabulary cards. No regional speech, dialogue or interactive order is included in the scope. Related rule BR-021.\"},\"STS-12\":{\"summary\":\"Practise hotel check-in with a manually selected region\",\"type\":\"Story\",\"status\":\"To Do\",\"description\":\"SignalToStory synthetic case study. Reference seed12. Offer a reservation-name exchange and a request for a late checkout. Let learners choose Québec French from the region picker without using device location. Related rule BR-023.\"},\"STS-13\":{\"summary\":\"Order lunch at a Montréal café in Québec French\",\"type\":\"Story\",\"status\":\"To Do\",\"description\":\"As an adult beginner ordering lunch in Montréal, I want to practise ordering a sandwich and answering the cashier’s follow-up in Québec French so I can decide what to say when asked whether I am eating in or taking the order away.\\n\\n**Evidence**  FB-017 · SRC-017  “At a Montréal café I froze when the cashier asked ‘Pour ici ou pour emporter ?’ Can I practise ordering lunch in Québec French and handle a follow-up question?”\\n\\n**Current behaviour**  BR-025 · French vocabulary cards and general repetition exercises are available in the example course. A vocabulary card or a pronunciation drill does not provide a branching, region-specific conversation.\\n\\n**Proposed scope**  Add a two-turn exchange at a lunch counter to the mission player. Let the learner choose Québec French manually, type a reply and replay the character’s line.\\n\\n**Unchanged**  Keep vocabulary cards and repetition exercises unchanged. Require no GPS access. Retain no learner recording after the session.\\n\\n**Dependencies**  Curriculum must obtain a linguist’s approval for each Québec French script before release. Approval of this draft does not approve a script.\\n\\n**Acceptance criteria**\\n1. **Main path** · Given I manually chose Québec French and opened a reviewed conversation, when I order a sandwich, then the cashier asks “Pour ici ou pour emporter ?”. When I reply “Pour emporter”, the cashier acknowledges a takeaway order and the mission completes.\\n2. **Completion boundary** · Given I have given only the first response, when I leave before answering the follow-up, then the mission remains incomplete.\\n3. **Text and replay** · Given microphone and location access are off, when I replay the prompt slowly, restore normal speed and type my reply, then replay keeps the same turn and the typed reply advances the dialogue without a permission request.\\n4. **Unavailable content** · Given no reviewed script exists for this region and scenario, when I try to start the mission, then the app identifies the unavailable combination and offers a clearly named alternative or an exit. It awards no completion and labels no generic French content as Québec French.\\n5. **Privacy** · Given the mission used speech input, when the session ends, then no learner voice recording remains available after the session.\\n\\n**Approved pilot rules**\\nBR-021 · A regional dialogue requires review by a linguist for the selected locale before release. A story may be drafted while the content awaits review. Do not label generic French as Québec French.\\nBR-022 · Support a typed reply without microphone access and allow replay at a slower or original speed without advancing the dialogue.\\nBR-023 · Let the learner select the region manually. Never require a location permission or infer a locale from a trip.\\nBR-024 · The pilot must not retain learner voice recordings after the session. Do not offer replay of a learner recording after a session without a new approved decision.\\nBR-026 · A mission includes an initial response and at least one contextual follow-up. On an unsupported combination, offer a clearly named alternative or an exit. Do not mark an unfinished dialogue complete.\\n\\n**Approved decisions**\\nDEC-004 · Prioritize adult French practice for Montréal. Linguists must approve each Québec French script before release.\\nDEC-005 · Use manual region selection and do not archive learner audio after a mission.\\n\\n**Draft references**  PRD-003-S01, PRD-003-S02, PRD-003-S04, PRD-003-S05 (draft v0.9)\\n\\n**Backlog**  12 issues checked in STS. No direct match. STS-11 is related only. The lunch cards teach static translations. Ordering food and responding to a follow-up requires interactive dialogue.\"}};\nconst old=baseline[item.key];\nconst clean=t=>String(t).replace(/\\s+/g,' ').trim();\nif(b.issue_count!==Object.keys(baseline).length||item.key!==start.comparison||!old||['type','status','summary','description'].some(k=>clean(item[k])!==clean(old[k]))||item.updated&&(!Number.isFinite(Date.parse(item.updated))||Date.parse(item.updated)>Date.parse(start.decided_at)))return out('backlog_changed','The inventory or compared issue changed. Recheck scope and ask the PM to review the intended action again.',{...count,compared_key:item.key});\nreturn out('awaiting_action_approval','The content decision still matches. A separate human decision is required for this Jira action.',{...count,backlog_result:found?'match':'no_match',compared_key:item.key,compared_title:item.summary,exact_proposal:start.draft,evidence_refs:start.refs,requires_new_decision:true});\n"
+      },
+      "name": "Return read-only decision",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        -64
+      ],
+      "id": "12aa0004-1111-4111-8111-000000000017"
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all();"
+      },
+      "name": "Invalid input",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1120,
+        352
+      ],
+      "id": "12aa0004-1111-4111-8111-000000000018"
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all();"
+      },
+      "name": "Approval unavailable",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -160,
+        352
+      ],
+      "id": "12aa0004-1111-4111-8111-000000000019"
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all();"
+      },
+      "name": "Source needs review",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        560,
+        352
+      ],
+      "id": "12aa0004-1111-4111-8111-000000000020"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{json:{...$('Check request').first().json,status:'checks_incomplete',reason:'History unavailable. No decision can be inferred. Reconcile the case before proceeding.',write_authorized:false}}];"
+      },
+      "name": "History unavailable",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -672,
+        368
+      ],
+      "id": "12aa0004-1111-4111-8111-000000000021"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{json:{...$('Check request').first().json,status:'checks_incomplete',reason:'Report unavailable. No decision can be inferred. Reconcile the case before proceeding.',write_authorized:false}}];"
+      },
+      "name": "Report unavailable",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        176,
+        368
+      ],
+      "id": "12aa0004-1111-4111-8111-000000000022"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{json:{...$('Check request').first().json,status:'checks_incomplete',reason:'Search unavailable. No decision can be inferred. Reconcile the case before proceeding.',write_authorized:false}}];"
+      },
+      "name": "Search unavailable",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        368
+      ],
+      "id": "12aa0004-1111-4111-8111-000000000023"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{json:{...$('Check request').first().json,status:'checks_incomplete',reason:'Reload unavailable. No decision can be inferred. Reconcile the case before proceeding.',write_authorized:false}}];"
+      },
+      "name": "Reload unavailable",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1312,
+        368
+      ],
+      "id": "12aa0004-1111-4111-8111-000000000024"
+    },
+    {
+      "parameters": {
+        "content": "## 1 · Read-only check\nThe upper trigger runs the FB-017 v1 example. The other entry accepts one case ID and a numeric version.\n\nNo user-supplied ticket, action or text. This draft contains no Jira writer.",
+        "height": 222,
+        "width": 874,
+        "color": 5
+      },
+      "name": "Use a saved version",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -1856,
+        -368
+      ],
+      "id": "12aa0004-1111-4111-8111-000000000025"
+    },
+    {
+      "parameters": {
+        "content": "## 2 · Confirm the latest content approval\nCheck all versions and the decision history. Stop on changed wording, conflicting actions, receipt, stale version, or missing approval.\n\nApproval of the story alone cannot change Jira.",
+        "height": 222,
+        "width": 842,
+        "color": 4
+      },
+      "name": "Validate content",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -912,
+        -368
+      ],
+      "id": "12aa0004-1111-4111-8111-000000000026"
+    },
+    {
+      "parameters": {
+        "content": "## 3 · Recheck the source and backlog\nSTS-01 reads the learner’s words. STS-03 consults STS-02 and checks Jira project STS. An incomplete search leaves coverage unknown.\n\nA match blocks creation. Never redirect a comment.",
+        "height": 222,
+        "width": 943,
+        "color": 6
+      },
+      "name": "Check coverage",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -368
+      ],
+      "id": "12aa0004-1111-4111-8111-000000000027"
+    },
+    {
+      "parameters": {
+        "content": "## 4 · Return the proposed action for separate approval\nReload both tables in case a revision arrived during the search. Compare the relevant issue with the pilot baseline.\n\nEvery path returns write_authorized = false. A future write must repeat these checks.",
+        "height": 222,
+        "width": 957,
+        "color": 5
+      },
+      "name": "Check once more",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        992,
+        -368
+      ],
+      "id": "12aa0004-1111-4111-8111-000000000028"
+    }
+  ],
+  "connections": {
+    "Case and version": {
+      "main": [
+        [
+          {
+            "node": "Check request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read-only rehearsal": {
+      "main": [
+        [
+          {
+            "node": "Example FB-017 v1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Example FB-017 v1": {
+      "main": [
+        [
+          {
+            "node": "Check request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check request": {
+      "main": [
+        [
+          {
+            "node": "One case?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One case?": {
+      "main": [
+        [
+          {
+            "node": "Read all versions",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Invalid input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read all versions": {
+      "main": [
+        [
+          {
+            "node": "Read approval history",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "History unavailable",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read approval history": {
+      "main": [
+        [
+          {
+            "node": "Check approval",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "History unavailable",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check approval": {
+      "main": [
+        [
+          {
+            "node": "Current content?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Current content?": {
+      "main": [
+        [
+          {
+            "node": "Classify again via STS-01",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Approval unavailable",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classify again via STS-01": {
+      "main": [
+        [
+          {
+            "node": "Match original report",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Report unavailable",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Match original report": {
+      "main": [
+        [
+          {
+            "node": "Same source?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Same source?": {
+      "main": [
+        [
+          {
+            "node": "Refresh Jira via STS-03",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Source needs review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Refresh Jira via STS-03": {
+      "main": [
+        [
+          {
+            "node": "Reload versions",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Search unavailable",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reload versions": {
+      "main": [
+        [
+          {
+            "node": "Reload decisions",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reload unavailable",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reload decisions": {
+      "main": [
+        [
+          {
+            "node": "Check again after search",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reload unavailable",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check again after search": {
+      "main": [
+        [
+          {
+            "node": "Return read-only decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false,
+    "callerPolicy": "workflowsFromSameOwner"
+  }
+}

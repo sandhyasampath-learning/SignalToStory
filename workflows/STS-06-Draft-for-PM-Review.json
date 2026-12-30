@@ -1,0 +1,904 @@
+{
+  "name": "STS-06 | Draft for PM Review",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "feedback_id"
+            }
+          ]
+        }
+      },
+      "name": "Draft request",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -1584,
+        144
+      ],
+      "id": "12aa0006-1111-4111-8111-000000000001"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "91000006-1111-4111-8111-000000000001",
+              "leftValue": "={{ $input.all().length === 1 && /^FB-[0-9]{3,}$/.test($json.feedback_id || '') }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "One feedback ID?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -1360,
+        144
+      ],
+      "id": "12aa0006-1111-4111-8111-000000000002"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "RELINK_STS_01"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "feedback_id": "={{ $json.feedback_id }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "feedback_id",
+              "displayName": "feedback_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "name": "Classify through STS-01",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        -1136,
+        112
+      ],
+      "alwaysOutputData": true,
+      "onError": "continueErrorOutput",
+      "id": "12aa0006-1111-4111-8111-000000000003"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Require a current result for exactly this feedback. User text cannot choose project, target, policy or version.\nconst orig=$('Draft request').first().json, rows=$input.all(), a=rows[0].json;\nconst stop=(status,reason)=>[{json:{feedback_id:orig.feedback_id,status,reason,proposed_action:'none',write_authorized:false}}];\nif(rows.length!==1||a.feedback_id!==orig.feedback_id)return stop('needs_review','The classifier returned inconsistent evidence.');\nif(a.status==='not_found')return stop('not_found','No matching feedback record found.');\nif(a.category==='duplicate'||a.duplicate_of)return stop('duplicate','Duplicate of '+(a.duplicate_of||'an earlier report')+'. Count this source once. No new draft.');\nif(a.category==='ambiguous'||a.opportunity_id==='unknown')return stop('needs_clarification',a.clarification_question||'Which single learner need should be considered?');\nif(!a.source_ref?.trim()||!a.feedback_text?.trim()||!a.learner_need?.trim()||!['existing','enhancement','new_feature','potential_bug'].includes(a.category)||!/^OPP-00[123]$/.test(a.opportunity_id))return stop('needs_review','A verified source and one clear classification are required.');\nreturn [{json:{...a,status:'classified',write_authorized:false}}];\n"
+      },
+      "name": "Check one report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -896,
+        96
+      ],
+      "id": "12aa0006-1111-4111-8111-000000000004"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "91000006-1111-4111-8111-000000000002",
+              "leftValue": "={{ $json.status === 'classified' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "Clear and original?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -672,
+        96
+      ],
+      "id": "12aa0006-1111-4111-8111-000000000005"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "RELINK_STS_03"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "feedback_id": "={{ $json.feedback_id }}",
+            "source_ref": "={{ $json.source_ref }}",
+            "category": "={{ $json.category }}",
+            "opportunity_id": "={{ $json.opportunity_id }}",
+            "learner_need": "={{ $json.learner_need }}",
+            "duplicate_of": "={{ $json.duplicate_of }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "feedback_id",
+              "displayName": "feedback_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "source_ref",
+              "displayName": "source_ref",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "category",
+              "displayName": "category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "opportunity_id",
+              "displayName": "opportunity_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "learner_need",
+              "displayName": "learner_need",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "duplicate_of",
+              "displayName": "duplicate_of",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "case_id",
+              "displayName": "case_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "draft_version",
+              "displayName": "draft_version",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "number",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "name": "Search via STS-03",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        -432,
+        80
+      ],
+      "alwaysOutputData": true,
+      "onError": "continueErrorOutput",
+      "id": "12aa0006-1111-4111-8111-000000000006"
+    },
+    {
+      "parameters": {
+        "jsCode": "const a=$('Check one report').first().json;\nconst v=$input.all(),b=v[0].json;\nconst stop=(status,reason,more={})=>[{json:{feedback_id:a.feedback_id,source_ref:a.source_ref,opportunity_id:a.opportunity_id,status,reason,proposed_action:'none',write_authorized:false,...more}}];\nconst fail=()=>stop('unknown','Jira coverage or product evidence is unverified. Stop before drafting.');\nif(v.length!==1||b.write_authorized!==false||['feedback_id','source_ref','category','opportunity_id'].some(k=>a[k]!==b[k]))return fail();\nif(b.status==='needs_pm_review'&&b.proposed_action==='ask_pm')return stop(b.status,b.reason,{pm_questions:b.pm_questions||[],evidence_refs:b.evidence_refs||[]});\nif(b.status==='existing'&&a.category==='existing')return stop('existing',b.reason,{current_rules:b.current_rules});\nif(b.search_status!=='complete'||b.feedback_text!==a.feedback_text||b.requires_pm_approval!==true||b.jql!=='project = STS ORDER BY key ASC'||!Number.isInteger(b.issue_count)||b.issue_count<12||b.issue_count>50)return fail();\nconst ticket=i=>/^STS-[1-9]\\d*$/.test(i?.key)&&i.summary&&i.description&&i.status;\nif(b.status==='investigate'&&a.category==='potential_bug'&&ticket(b.match))return stop('investigate',b.match.key+' · '+b.reason);\nif(b.status==='needs_review')return stop('needs_review',b.reason);\nconst story=b.status==='no_match'&&b.proposed_action==='draft_story'&&!b.target_issue_key&&ticket(b.related_only);\nconst comment=b.status==='match'&&b.proposed_action==='propose_comment'&&ticket(b.match)&&b.match.key===b.target_issue_key&&['Story','Task'].includes(b.match.type)&&!/closed|resolved|done|cancelled/i.test(b.match.status);\nif(!(story||comment)||!['enhancement','new_feature'].includes(a.category))return fail();\nreturn [{json:{...a,status:'eligible',action:story?'create_story':'add_comment',search:b,write_authorized:false}}];\n"
+      },
+      "name": "Check coverage",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -208,
+        64
+      ],
+      "id": "12aa0006-1111-4111-8111-000000000007"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "91000006-1111-4111-8111-000000000003",
+              "leftValue": "={{ $json.status === 'eligible' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "Draft or comment?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        16,
+        64
+      ],
+      "id": "12aa0006-1111-4111-8111-000000000008"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "RELINK_STS_02"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "feedback_id": "={{ $json.feedback_id }}",
+            "source_ref": "={{ $json.source_ref }}",
+            "category": "={{ $json.category }}",
+            "opportunity_id": "={{ $json.opportunity_id }}",
+            "learner_need": "={{ $json.learner_need }}",
+            "duplicate_of": "={{ $json.duplicate_of }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "feedback_id",
+              "displayName": "feedback_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "source_ref",
+              "displayName": "source_ref",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "category",
+              "displayName": "category",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "opportunity_id",
+              "displayName": "opportunity_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "learner_need",
+              "displayName": "learner_need",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "duplicate_of",
+              "displayName": "duplicate_of",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "name": "Read cited product evidence",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        240,
+        32
+      ],
+      "alwaysOutputData": true,
+      "onError": "continueErrorOutput",
+      "id": "12aa0006-1111-4111-8111-000000000009"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "sts_readiness"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": []
+        },
+        "returnAll": true
+      },
+      "name": "Read readiness checklist",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        480,
+        16
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1200,
+      "alwaysOutputData": true,
+      "onError": "continueErrorOutput",
+      "id": "12aa0006-1111-4111-8111-000000000010"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "sts_cases"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "source_ref",
+              "keyValue": "={{ $('Check coverage').first().json.source_ref }}"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "name": "Find saved case",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        704,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1200,
+      "alwaysOutputData": true,
+      "onError": "continueErrorOutput",
+      "id": "12aa0006-1111-4111-8111-000000000011"
+    },
+    {
+      "parameters": {
+        "jsCode": "const a=$('Check coverage').first().json,e=$('Read cited product evidence').first().json,d=$('Read readiness checklist').all().map(i=>i.json),existing=$input.all().map(i=>i.json).filter(o=>Object.keys(o).length);\nconst stop=reason=>[{json:{feedback_id:a.feedback_id,source_ref:a.source_ref,reason,status:'needs_review',proposed_action:'none',write_authorized:false}}];\nif(existing.length)return stop('This source already has a saved case. Check its latest version and any prior Jira receipt before proposing another change.');\nif(d.length!==8||new Set(d.map(x=>x.check_id)).size!==8||d.some(x=>!/^DOR-0[1-8]$/.test(x.check_id)||!x.stop_condition?.trim()||!x.requirement?.trim()))return stop('Review the eight readiness checks before drafting.');\nif(e.status!=='retrieved'||e.write_authorized!==false||['feedback_id','source_ref','category','opportunity_id','feedback_text'].some(k=>e[k]!==a[k])||e.conflicts?.length||e.gaps?.length||e.pm_questions?.length||e.sections?.length!==5||!e.current_rules?.length||!e.pilot_rules?.length)return stop('The product evidence is incomplete, conflicting or has changed. Resolve it with the PM.');\nreturn [{json:{...a,status:'verified',evidence:e,checks:d.map(x=>x.check_id).sort(),write_authorized:false}}];\n"
+      },
+      "name": "Check scope and prior case",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        928,
+        -16
+      ],
+      "id": "12aa0006-1111-4111-8111-000000000012"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "91000006-1111-4111-8111-000000000004",
+              "leftValue": "={{ $json.status === 'verified' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "Ready to draft?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1168,
+        -16
+      ],
+      "id": "12aa0006-1111-4111-8111-000000000013"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Pilot templates bind observable tests to approved rules. Selection uses learner words and verified scope, never feedback IDs.\nconst a=$input.first().json,e=a.evidence,b=a.search;\nconst story=a.action==='create_story', q=a.feedback_text.toLowerCase(),opp=a.opportunity_id;\nconst halt=reason=>[{json:{feedback_id:a.feedback_id,source_ref:a.source_ref,status:'needs_review',reason,write_authorized:false,proposed_action:'none'}}];\nlet title='',persona='',goal='',benefit='',scope='',unchanged='',dependency='',ruleNos=[],decNos=[],sectionNos=[],tests=[];\nfunction scenario(n,g,w,t){tests.push({name:n,given:g,when:w,then:t})}\nfunction plan(name,role,what,why,change,keep,dep,rs,ds,ss){title=name;persona=role;goal=what;benefit=why;scope=change;unchanged=keep;dependency=dep;ruleNos=rs;decNos=ds;sectionNos=ss}\nconst regional='Curriculum must obtain a linguist’s approval for each Québec French script before release. Approval of this draft does not approve a script.';\nif(story && opp==='OPP-003'){\n const conversations=[\n  [/café|order(?:ing)? lunch/,'Order lunch at a Montréal café in Québec French','adult beginner ordering lunch in Montréal','practise ordering a sandwich and answering the cashier’s follow-up in Québec French','decide what to say when asked whether I am eating in or taking the order away','a lunch counter','I order a sandwich','the cashier asks “Pour ici ou pour emporter ?”','I reply “Pour emporter”','the cashier acknowledges a takeaway order',2],\n  [/station attendant|metro|route change/,'Practise a Montréal metro route change','traveller using the Montréal metro','respond to a station attendant who suggests an alternative route in Québec French','understand and confirm how to reach my destination','a station','I ask how to reach my stop','the attendant offers a different route and asks if I can take it','I confirm the suggested route','the attendant acknowledges the route I chose',3],\n  [/reschedul|meeting/,'Reschedule a meeting in Québec French','learner preparing for a meeting in Laval','respond to a colleague’s counteroffer when moving a meeting','agree on a new time in Québec French','a scheduling conversation','I ask to move the meeting','my colleague suggests a different time','I accept the proposed time','the conversation confirms the agreed time',3]\n ].filter(v=>v[0].test(q));\n if(conversations.length===1){\n  const [,name,who,what,why,where,start,follow,reply,end,s]=conversations[0];\n  plan(name,who,what,why,'Add a two-turn exchange at '+where+' to the mission player. Let the learner choose Québec French manually, type a reply and replay the character’s line.','Keep vocabulary cards and repetition exercises unchanged. Require no GPS access. Retain no learner recording after the session.',regional,[21,22,23,24,26],[4,5],[s,4,5]);\n  scenario('Main path','I manually chose Québec French and opened a reviewed conversation',start,follow+'. When '+reply+', '+end+' and the mission completes.');\n  scenario('Completion boundary','I have given only the first response','I leave before answering the follow-up','the mission remains incomplete.');\n  scenario('Text and replay','microphone and location access are off','I replay the prompt slowly, restore normal speed and type my reply','replay keeps the same turn and the typed reply advances the dialogue without a permission request.');\n  scenario('Unavailable content','no reviewed script exists for this region and scenario','I try to start the mission','the app identifies the unavailable combination and offers a clearly named alternative or an exit. It awards no completion and labels no generic French content as Québec French.');\n  scenario('Privacy','the mission used speech input','the session ends','no learner voice recording remains available after the session.');\n }else if(/typing|type .*response|reply .*text/.test(q)){\n  plan('Reply by typing across practice conversations','commuter who cannot speak aloud','type my replies in any supported conversation','practise without using a microphone','Share the text input control across mission scenarios and preserve the current turn.','Keep voice input optional. Do not change the vocabulary cards or retain recordings.','The mission player must accept text and speech at the same turn.',[22,24,26],[5],[4,5]);\n  scenario('Text response','a supported conversation is open','I type an answer','the character responds to that answer.');\n  scenario('Same turn','a follow-up is waiting','I switch from speech to text','the follow-up remains visible and the turn is unchanged.');\n  scenario('Microphone denied','microphone access is off','I type a reply','the reply is accepted without a microphone prompt.');\n }\n}else if(story&&opp==='OPP-002'){\n if(/past tense|pick .*topic|choose .*topic/.test(q)){\n  plan('Choose a previously studied topic without a test','returning learner who knows what to revise','pick a studied topic from the review menu','practise it without a placement test','Filter the topic picker by the selected course history and open focused practice.','Keep the optional diagnostic separate. Preserve lessons, badges and saved position.','Review needs course history and access to the saved position.',[11,13,15],[2],[3]);\n  scenario('Direct practice','I studied past tense in this course','I select it in Review','practice starts without a test and I return to the same course position afterward.');\n  scenario('Eligibility','another topic exists only in a different course','I open this course’s picker','the unrelated topic is absent.');\n  scenario('Missing history','history cannot be retrieved','I open the picker','ordinary review is available and the app makes no ability estimate.');\n }else if(/another device|finish .*device|switch devices/.test(q)){\n  plan('Resume an interrupted refresher on another device','learner interrupted during a refresher','continue from my last confirmed answer on another device','finish without answering completed questions twice','Save the confirmed step by learner, course and content version.','Keep badges, completed lessons and regular course position unchanged. Exclude investigation of past sync errors.','The review service and sync service must agree on learner, course, version and last confirmed step.',[11,16],[2],[5]);\n  scenario('Resume','the learner, course and version are unchanged','I resume on another device','the first unanswered question opens.');\n  scenario('Different course','another course or learner is selected','I open review','the prior review session is unavailable.');\n  scenario('Version changed','the original questions are incompatible','I return','the app explains the change and asks before starting a fresh review. Declining leaves progress intact.');\n }\n}else if(story&&opp==='OPP-001'){\n const balance=/spend .*freeze|freeze balance|consume .*freeze/.test(q);\n if(balance||/days .*advance|future dates|schedule .*days|book .*week/.test(q)){\n  plan(balance?'Preview freeze usage before booking a break':'Reserve a future break and preserve a streak',balance?'learner with saved freezes':'learner travelling without internet',balance?'see the cost in freezes before confirming a planned break':'reserve up to seven consecutive future days before leaving',balance?'decide whether to keep my saved freezes for another trip':'keep my current streak while offline',balance?'Show the freeze balance and projected cost on the confirmation screen.':'Select future dates in the calendar, show the protected dates and return day, and confirm online before departure.','Keep normal freeze coverage unchanged. Protected days consume no freeze and grant no XP or automatic streak days.','Calendar, reservations and streak accounting must share the account time zone and confirmed dates.',[2,3,6],[1],[2,3]);\n  if(balance){\n   scenario('Preview','I have two freezes','I preview five valid dates','the confirmation shows zero freezes consumed and two remaining.');\n   scenario('Zero balance','I have no freezes','I preview a valid break','the displayed cost and remaining balance are both zero.');\n   scenario('Cancel','the preview is visible','I cancel','no break is booked and no freeze is used.');\n  }else{\n   scenario('Online confirmation','8–14 July are future dates in my account time zone and my streak is 214','I confirm and receive a reservation reference','the app shows seven protected dates, 15 July as the first day back and 214 as the preserved streak.');\n   scenario('Inclusive boundary','8 July is a valid future start','I choose 15 July as the final date','the app rejects the eight-day range before saving. A single future day is allowed.');\n   scenario('Timeout','confirmation is pending','the network times out','coverage is shown as unknown until the saved reservation is checked. A second booking is withheld.');\n  }\n  scenario('Invalid dates','a range overlaps a booking or starts today or earlier','I try to confirm','the app refuses it without changing the ledger.');\n }\n}else if(!story){\n const issue=b.match.summary.toLowerCase();\n const options=[\n  [/end a scheduled break/,1,[4],[],[4]],[/mute streak/,1,[5],[],[4]],[/time zone/,1,[2],[1],[2]],\n  [/optional check/,2,[11,13],[2],[2]],[/job interview/,3,[21,26],[4],[3]],[/slower playback/,3,[22],[],[4]],[/hotel check.in/,3,[23],[5],[4]]\n ].filter(([re,o])=>re.test(issue)&&opp==='OPP-00'+o);\n if(options.length===1){[, ,ruleNos,decNos,sectionNos]=options[0];title=b.match.summary}\n}\nif(!title||!ruleNos.length||!sectionNos.length||(story&&tests.length<3))return halt('The reviewed templates do not cover this scope. Ask the PM to refine the request.');\nconst id=(prefix,no)=>prefix+'-'+String(no).padStart(3,'0');\nconst doc=opp.replace('OPP','PRD'),sec=n=>doc+'-S'+String(n).padStart(2,'0');\nconst sections=[...new Set([1,...sectionNos])].map(n=>e.sections.find(v=>v.chunk_id===sec(n)&&v.opportunity_id===opp&&v.status==='Draft'&&v.doc_version==='v0.9'));\nconst ruleSet=[...new Set([{'OPP-001':1,'OPP-002':11,'OPP-003':25}[opp],...ruleNos])].map(n=>[...e.current_rules,...e.pilot_rules].find(v=>v.rule_id===id('BR',n)&&v.status==='Approved'&&v.rule_version==='v1.0'&&v.applies_to===([1,11,12,25].includes(n)?'Current':'Pilot')&&v.rule_text?.trim()));\nconst decisions=decNos.map(n=>e.approved_decisions.find(v=>v.decision_id===id('DEC',n)&&v.status==='Approved'&&v.decision_text?.trim()));\nif([...sections,...ruleSet,...decisions].some(v=>!v))return halt('A required draft passage, rule or decision is unavailable. Recheck the evidence.');\nconst source=a.feedback_id+' · '+a.source_ref, related=story?b.related_only:b.match;\nconst refs=[a.feedback_id,a.source_ref,...sections.map(v=>v.chunk_id),...ruleSet.map(v=>v.rule_id),...decisions.map(v=>v.decision_id),related.key];\nconst description=story?'As an '+persona+', I want to '+goal+' so I can '+benefit+'.':'';\nconst baseline=ruleSet[0].rule_id+' · '+ruleSet[0].rule_text;\nconst citations=sections.map(s=>s.chunk_id).join(', ')+' (draft v0.9)';\nconst reviewRef='STS-'+a.source_ref+'-v1-'+String($execution.id);\nconst quote='“'+a.feedback_text+'”';\nconst criteria=tests.map((t,i)=>(i+1)+'. **'+t.name+'** · Given '+t.given+', when '+t.when+', then '+t.then).join('\\n');\nconst pilot=ruleSet.filter(v=>v.applies_to==='Pilot').map(v=>v.rule_id+' · '+v.rule_text).join('\\n');\nconst policy=decisions.map(d=>d.decision_id+' · '+d.decision_text).join('\\n');\nconst detail=story?[\n description.replace(/^As an (?![aeiou])/i,'As a '),'**Evidence**  '+source+'  '+quote,'**Current behaviour**  '+baseline,'**Proposed scope**  '+scope,'**Unchanged**  '+unchanged,'**Dependencies**  '+dependency,'**Acceptance criteria**\\n'+criteria,\n '**Approved pilot rules**\\n'+pilot,policy?'**Approved decisions**\\n'+policy:'','**Draft references**  '+citations,\n '**Backlog**  '+b.issue_count+' issues checked in STS. No direct match. '+related.key+' is related only. '+b.reason\n].filter(Boolean).join('\\n\\n'):[\n 'Additional learner evidence · '+source,quote,'Learner need · '+a.learner_need,\n 'Existing scope · '+b.reason.split(' Recommend adding')[0],\n 'References · '+citations+' · '+[...ruleSet.map(v=>v.rule_id),...decisions.map(v=>v.decision_id)].join(', '),\n 'Review reference · '+reviewRef\n].join('\\n\\n');\nconst destination=story?'Jira project STS · Story':'Jira '+b.target_issue_key+' · '+title;\nconst action=story?'Create a new story':'Add one evidence comment';\nconst review='**Draft v1 · PM review required**\\n\\n'+action+' · '+destination+'\\n\\n'+(story?'**'+title+'**\\n\\n':'')+detail+'\\n\\n**Review request**  Do you approve this exact '+(story?'story':'comment')+' for '+(story?'STS':b.target_issue_key)+', request revisions, put it on hold or reject it?\\n\\n'+reviewRef+' · Preview only. No approval has been recorded and Jira is unchanged.';\nreturn [{json:{status:'awaiting_pm_review',feedback_id:a.feedback_id,source_ref:a.source_ref,feedback_text:a.feedback_text,opportunity_id:opp,category:a.category,case_id:'STS-'+a.source_ref,draft_version:1,review_ref:reviewRef,proposed_action:a.action,project:'STS',target_issue_key:b.target_issue_key||'',destination,title,draft_text:detail,acceptance_criteria:tests,evidence_refs:refs,checks_consulted:a.checks,backlog:{jql:b.jql,count:b.issue_count,status:b.status,compared_key:related.key,reason:b.reason},review_text:review,requires_pm_approval:true,approval_recorded:false,write_authorized:false}}];\n"
+      },
+      "name": "Prepare PM review",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1408,
+        -48
+      ],
+      "id": "12aa0006-1111-4111-8111-000000000014"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{json:{feedback_id:$('Draft request').first().json.feedback_id||'',status:'needs_review',proposed_action:'none',write_authorized:false,reason:'Provide one feedback ID.'}}];"
+      },
+      "name": "Request a single ID",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1408,
+        384
+      ],
+      "id": "12aa0006-1111-4111-8111-000000000015"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{json:{feedback_id:$('Draft request').first().json.feedback_id||'',status:'needs_review',proposed_action:'none',write_authorized:false,reason:'The source could not be verified.'}}];"
+      },
+      "name": "Source unavailable",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1104,
+        384
+      ],
+      "id": "12aa0006-1111-4111-8111-000000000016"
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all();"
+      },
+      "name": "Return source question",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -672,
+        384
+      ],
+      "id": "12aa0006-1111-4111-8111-000000000017"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{json:{feedback_id:$('Draft request').first().json.feedback_id||'',status:'needs_review',proposed_action:'none',write_authorized:false,reason:'Search failed. Coverage is unknown.'}}];"
+      },
+      "name": "Coverage unknown",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -432,
+        384
+      ],
+      "id": "12aa0006-1111-4111-8111-000000000018"
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all();"
+      },
+      "name": "Return decision or investigation",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        16,
+        384
+      ],
+      "id": "12aa0006-1111-4111-8111-000000000019"
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all();"
+      },
+      "name": "Return readiness issue",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1168,
+        384
+      ],
+      "id": "12aa0006-1111-4111-8111-000000000020"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{json:{feedback_id:$('Draft request').first().json.feedback_id||'',status:'needs_review',proposed_action:'none',write_authorized:false,reason:'A required reference could not be read. Ask the PM to verify the case.'}}];"
+      },
+      "name": "Evidence unavailable",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        512,
+        384
+      ],
+      "id": "12aa0006-1111-4111-8111-000000000021"
+    },
+    {
+      "parameters": {
+        "content": "## 1 · Verify one source\nPass only a feedback ID. STS-01 retrieves the original words and classifies the need. A repeat, an unknown report or an unclear request stops here.\n\nNo ticket key or policy can be supplied by the chat.",
+        "height": 215,
+        "width": 940,
+        "color": 5
+      },
+      "name": "Classify before drafting",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -1632,
+        -208
+      ],
+      "id": "12aa0006-1111-4111-8111-000000000022"
+    },
+    {
+      "parameters": {
+        "content": "## 2 · Compare with Jira\nSTS-03 checks product policy before searching STS. A complete search can support a new story or one proposed comment. A possible defect remains an investigation.\n\nFailure leaves coverage unknown. This path never writes to Jira.",
+        "height": 235,
+        "width": 815,
+        "color": 4
+      },
+      "name": "Read the backlog",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -624,
+        -272
+      ],
+      "id": "12aa0006-1111-4111-8111-000000000023"
+    },
+    {
+      "parameters": {
+        "content": "## 3 · Check the evidence\nRead the cited STS-02 passages, approved constraints and eight readiness checks. If this source already has a case, stop before preparing another version.\n\nThis pilot uses controlled scenarios for the reviewed scopes.",
+        "height": 215,
+        "width": 795,
+        "color": 6
+      },
+      "name": "Readiness",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        224,
+        -320
+      ],
+      "id": "12aa0006-1111-4111-8111-000000000024"
+    },
+    {
+      "parameters": {
+        "content": "## 4 · Ask the PM\nReturn the exact action, destination, version and evidence. The preview requests review in the parent chat. It cannot record an approval or authorize a write. Each preview has its own reference.",
+        "height": 225,
+        "width": 650,
+        "color": 5
+      },
+      "name": "PM review",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1072,
+        -368
+      ],
+      "id": "12aa0006-1111-4111-8111-000000000025"
+    }
+  ],
+  "connections": {
+    "Draft request": {
+      "main": [
+        [
+          {
+            "node": "One feedback ID?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One feedback ID?": {
+      "main": [
+        [
+          {
+            "node": "Classify through STS-01",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Request a single ID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classify through STS-01": {
+      "main": [
+        [
+          {
+            "node": "Check one report",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Source unavailable",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check one report": {
+      "main": [
+        [
+          {
+            "node": "Clear and original?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clear and original?": {
+      "main": [
+        [
+          {
+            "node": "Search via STS-03",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return source question",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search via STS-03": {
+      "main": [
+        [
+          {
+            "node": "Check coverage",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Coverage unknown",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check coverage": {
+      "main": [
+        [
+          {
+            "node": "Draft or comment?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Draft or comment?": {
+      "main": [
+        [
+          {
+            "node": "Read cited product evidence",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return decision or investigation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read cited product evidence": {
+      "main": [
+        [
+          {
+            "node": "Read readiness checklist",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Evidence unavailable",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read readiness checklist": {
+      "main": [
+        [
+          {
+            "node": "Find saved case",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Evidence unavailable",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find saved case": {
+      "main": [
+        [
+          {
+            "node": "Check scope and prior case",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Evidence unavailable",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check scope and prior case": {
+      "main": [
+        [
+          {
+            "node": "Ready to draft?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ready to draft?": {
+      "main": [
+        [
+          {
+            "node": "Prepare PM review",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return readiness issue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false,
+    "callerPolicy": "workflowsFromSameOwner"
+  }
+}

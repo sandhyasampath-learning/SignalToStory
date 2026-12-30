@@ -1,0 +1,918 @@
+{
+  "name": "STS-02 | Product Knowledge Retrieval",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "feedback_id"
+            },
+            {
+              "name": "opportunity_id"
+            },
+            {
+              "name": "learner_need"
+            },
+            {
+              "name": "category"
+            },
+            {
+              "name": "source_ref"
+            },
+            {
+              "name": "duplicate_of"
+            },
+            {
+              "name": "case_id"
+            },
+            {
+              "name": "draft_version",
+              "type": "number"
+            }
+          ]
+        }
+      },
+      "name": "Knowledge request",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -1728,
+        64
+      ],
+      "id": "12aa0002-1111-4111-8111-000000000001"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Accept one STS-01 result. Never use a query supplied as a table name or filter expression.\nconst items=$input.all();\nconst raw=items[0]?.json || {};\nconst val=k=>typeof raw[k]==='string'?raw[k].trim():'';\nconst req={feedback_id:val('feedback_id'),source_ref:val('source_ref'),opportunity_id:val('opportunity_id'),learner_need:val('learner_need'),category:val('category'),duplicate_of:val('duplicate_of'),case_id:val('case_id'),draft_version:raw.draft_version??null};\nconst stop=(status,message)=>[{json:{status,feedback_id:req.feedback_id,case_id:req.case_id,draft_version:req.draft_version,message,write_authorized:false}}];\nif(items.length!==1) return stop('needs_review','Send one classified report per call.');\nif(!/^FB-\\d{3,}$/.test(req.feedback_id)) return stop('invalid_input','Provide the original feedback ID.');\nif(req.category==='duplicate'||req.duplicate_of) return stop('duplicate','Use the original source once. Verify the prior case and receipt before proceeding.');\nif(req.category==='ambiguous'||req.opportunity_id==='unknown') return stop('needs_clarification','Clarify a single learner need before retrieving product evidence.');\nif(!['existing','enhancement','potential_bug','new_feature'].includes(req.category)||!/^OPP-00[123]$/.test(req.opportunity_id)||!req.learner_need||req.learner_need.length>1500)\n return stop('invalid_input','Pass the category, opportunity ID and learner need from STS-01.');\nif((req.case_id && (!Number.isInteger(req.draft_version)||req.draft_version<0))||(!req.case_id && req.draft_version!=null && req.draft_version!=='' && req.draft_version!==0)) return stop('needs_review','Send the saved case ID and numeric version together.');\nreturn [{json:{...req,status:'valid'}}];\n"
+      },
+      "name": "Check request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1536,
+        64
+      ],
+      "id": "12aa0002-1111-4111-8111-000000000002"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "91000002-1111-4111-8111-000000000001",
+              "leftValue": "={{ $json.status === 'valid' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "Clear single need?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -1328,
+        64
+      ],
+      "id": "12aa0002-1111-4111-8111-000000000003"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "sts_feedback"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "feedback_id",
+              "keyValue": "={{ $json.feedback_id }}"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "name": "Get original feedback",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        -1136,
+        48
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1200,
+      "alwaysOutputData": true,
+      "onError": "continueErrorOutput",
+      "id": "12aa0002-1111-4111-8111-000000000004"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "91000002-1111-4111-8111-000000000002",
+              "leftValue": "={{ Boolean($('Check request').first().json.case_id) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "Case supplied?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -928,
+        32
+      ],
+      "id": "12aa0002-1111-4111-8111-000000000005"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "sts_cases"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "case_id",
+              "keyValue": "={{ $('Check request').first().json.case_id }}"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "name": "Get saved case",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        -736,
+        -112
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1200,
+      "alwaysOutputData": true,
+      "onError": "continueErrorOutput",
+      "id": "12aa0002-1111-4111-8111-000000000006"
+    },
+    {
+      "parameters": {
+        "jsCode": "const req=$('Check request').first().json;\nconst original=$('Get original feedback').all().map(i=>i.json);\nconst stop=(status,message)=>[{json:{status,feedback_id:req.feedback_id,case_id:req.case_id,draft_version:req.draft_version,message,write_authorized:false}}];\nif(original.length===1 && Object.keys(original[0]).length===0) return stop('not_found','No matching feedback. Check the ID.');\nconst f=original[0]||{};\nif(original.length!==1||f.feedback_id!==req.feedback_id||!f.source_ref?.trim()||!f.feedback_text?.trim()||(req.source_ref&&req.source_ref!==f.source_ref))\n return stop('needs_review','The source is incomplete, ambiguous or inconsistent. Verify the feedback record.');\nif(req.case_id){\n const rows=$input.all().map(i=>i.json), c=rows[0]||{};\n if(rows.length!==1||c.case_id!==req.case_id||c.draft_version!==req.draft_version||c.feedback_id!==f.feedback_id||c.source_ref!==f.source_ref||c.opportunity_id!==req.opportunity_id)\n  return stop('needs_review','The saved case, source or draft version could not be verified. Reload the case.');\n}\nreturn [{json:{...req,source_ref:f.source_ref,feedback_text:f.feedback_text,status:'verified'}}];\n"
+      },
+      "name": "Verify source and case",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -528,
+        48
+      ],
+      "id": "12aa0002-1111-4111-8111-000000000007"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "91000002-1111-4111-8111-000000000003",
+              "leftValue": "={{ $json.status === 'verified' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "Source verified?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -336,
+        48
+      ],
+      "id": "12aa0002-1111-4111-8111-000000000008"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "sts_rules"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "opportunity_id",
+              "keyValue": "={{ $json.opportunity_id }}"
+            },
+            {
+              "keyName": "status",
+              "keyValue": "Approved"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "name": "Get approved rules",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        -128,
+        32
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1200,
+      "alwaysOutputData": true,
+      "onError": "continueErrorOutput",
+      "id": "12aa0002-1111-4111-8111-000000000009"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{json:{opportunity_id:$('Verify source and case').first().json.opportunity_id}}];"
+      },
+      "name": "One opportunity",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        64,
+        0
+      ],
+      "id": "12aa0002-1111-4111-8111-000000000010"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "sts_decisions"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "opportunity_id",
+              "keyValue": "={{ $json.opportunity_id }}"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "name": "Get prior decisions",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        272,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1200,
+      "alwaysOutputData": true,
+      "onError": "continueErrorOutput",
+      "id": "12aa0002-1111-4111-8111-000000000011"
+    },
+    {
+      "parameters": {
+        "jsCode": "// The training set has six rules per opportunity. Stop if the expected baseline changes.\nconst req=$('Verify source and case').first().json, opp=req.opportunity_id;\nconst rules=$('Get approved rules').all().map(i=>i.json);\nconst decisions=$input.all().map(i=>i.json);\nconst stop=message=>[{json:{status:'needs_review',feedback_id:req.feedback_id,source_ref:req.source_ref,case_id:req.case_id,draft_version:req.draft_version,opportunity_id:opp,message,write_authorized:false}}];\nconst nonempty=x=>typeof x==='string'&&x.trim().length>0;\nconst expected={\n 'OPP-001':{current:['BR-001'],pilot:['BR-002','BR-003','BR-004','BR-005','BR-006'],dec:['DEC-001']},\n 'OPP-002':{current:['BR-011','BR-012'],pilot:['BR-013','BR-014','BR-015','BR-016'],dec:['DEC-002','DEC-003']},\n 'OPP-003':{current:['BR-025'],pilot:['BR-021','BR-022','BR-023','BR-024','BR-026'],dec:['DEC-004','DEC-005']}\n}[opp];\nconst checkIDs=(rows,key,ids)=>rows.length===ids.length && ids.every(id=>rows.filter(r=>r[key]===id).length===1);\nconst current=rules.filter(r=>r.applies_to==='Current'),pilot=rules.filter(r=>r.applies_to==='Pilot');\nconst asOf=new Date().toISOString().slice(0,10);\nif(!expected||!checkIDs(current,'rule_id',expected.current)||!checkIDs(pilot,'rule_id',expected.pilot)||rules.length!==current.length+pilot.length||\n rules.some(r=>r.status!=='Approved'||r.opportunity_id!==opp||r.rule_version!=='v1.0'||!nonempty(r.title)||!nonempty(r.rule_text)||!/^\\d{4}-\\d\\d-\\d\\d$/.test(r.effective_on)||r.effective_on>asOf))\n return stop('Missing, changed or ineffective rule set. Review the approved scope before continuing.');\nif(!checkIDs(decisions,'decision_id',expected.dec)||decisions.some(d=>d.opportunity_id!==opp||!['Approved','Pending'].includes(d.status)||!nonempty(d.decision_text)||!nonempty(d.rule_refs)||!nonempty(d.recorded_on)||d.recorded_on>asOf||\n d.rule_refs.split(',').some(id=>!rules.some(r=>r.rule_id===id.trim()))))\n return stop('Incomplete or inconsistent decision history. Check the opportunity, rule references and approval state.');\nconst rule=({rule_id,title,applies_to,status,rule_version,effective_on,rule_text})=>({rule_id,title,applies_to,status,rule_version,effective_on,rule_text});\nconst dec=({decision_id,status,recorded_on,decision_text,rule_refs,owner})=>({decision_id,status,recorded_on,decision_text,rule_refs,owner});\nreturn [{json:{...req,status:'ready',current_rules:current.map(rule),pilot_rules:pilot.map(rule),\n approved_decisions:decisions.filter(d=>d.status==='Approved').map(dec),pending_decisions:decisions.filter(d=>d.status==='Pending').map(dec)}}];\n"
+      },
+      "name": "Check exact evidence",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        464,
+        -16
+      ],
+      "id": "12aa0002-1111-4111-8111-000000000012"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "91000002-1111-4111-8111-000000000004",
+              "leftValue": "={{ $json.status === 'ready' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "Evidence complete?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        672,
+        -16
+      ],
+      "id": "12aa0002-1111-4111-8111-000000000013"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://embedding.example.invalid/v1/embeddings",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({model:\"sentence-transformers/all-mpnet-base-v2\",input:$json.learner_need}) }}",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "timeout": 60000
+        }
+      },
+      "name": "Embed learner need",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        864,
+        -32
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1200,
+      "alwaysOutputData": true,
+      "onError": "continueErrorOutput",
+      "id": "12aa0002-1111-4111-8111-000000000014"
+    },
+    {
+      "parameters": {
+        "jsCode": "const data=$input.first().json.data;\nconst v=data?.[0]?.embedding;\nconst ok=data?.length===1 && Array.isArray(v) && v.length===768 && v.every(Number.isFinite) && v.some(x=>x!==0);\nreturn [{json:{ok,opportunity_id:$('Check exact evidence').first().json.opportunity_id,vector:ok?v:[]}}];"
+      },
+      "name": "Check 768 dimensions",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1072,
+        -48
+      ],
+      "id": "12aa0002-1111-4111-8111-000000000015"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "91000002-1111-4111-8111-000000000005",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "Usable vector?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1264,
+        -48
+      ],
+      "id": "12aa0002-1111-4111-8111-000000000016"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://pinecone.example.invalid/namespaces/signaltostory/documents/search",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Pinecone-Api-Version",
+              "value": "2026-10"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({score_by:[{type:\"dense_vector\",fields:[\"embedding\"],values:$json.vector}],filter:{opportunity_id:{\"$eq\":$json.opportunity_id} },top_k:5,include_fields:[\"chunk_id\",\"document_id\",\"opportunity_id\",\"section_id\",\"heading\",\"doc_version\",\"status\",\"owner\",\"updated_on\",\"source\",\"chunk_text\"]}) }}",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "timeout": 60000
+        }
+      },
+      "name": "Find five draft sections",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1472,
+        -80
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1200,
+      "alwaysOutputData": true,
+      "onError": "continueErrorOutput",
+      "id": "12aa0002-1111-4111-8111-000000000017"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Retrieval and pilot review checks. A human must settle conflicts, release scope and all changes.\nconst e=$('Check exact evidence').first().json, p=$input.first().json;\nconst opp=e.opportunity_id, doc=opp.replace('OPP-','PRD-');\nconst hold=message=>[{json:{feedback_id:e.feedback_id,source_ref:e.source_ref,case_id:e.case_id,draft_version:e.draft_version,opportunity_id:opp,status:'needs_review',write_authorized:false,message}}];\nconst hits=p.matches;\nif(p.namespace!=='signaltostory'||!Array.isArray(hits)||hits.length!==5||new Set(hits.map(h=>h._id)).size!==5)\n return hold('Search was incomplete. Check the namespace and five indexed draft sections before drawing conclusions.');\nif(hits.some(h=>h._id!==h.chunk_id||h.opportunity_id!==opp||h.document_id!==doc||h.chunk_id!==doc+'-'+h.section_id||!/^S0[1-5]$/.test(h.section_id)||h.status!=='Draft'||h.doc_version!=='v0.9'||\n !h.source?.startsWith(doc+'-')||!h.heading?.trim()||!h.chunk_text?.startsWith(doc+' '+h.section_id+' ')||!Number.isFinite(h._score)))\n return hold('A passage has inconsistent identity, status, source or version. Check the index.');\nconst sections=hits.map(({_score,_id,...h},i)=>({rank:i+1,score:_score,...h}));\nconst rules=[...e.current_rules,...e.pilot_rules],decs=[...e.approved_decisions,...e.pending_decisions];\nconst ids=[e.feedback_id,e.source_ref,...sections.map(h=>h.chunk_id),...rules.map(r=>r.rule_id),...decs.map(d=>d.decision_id)];\nconst q=(e.feedback_text+' '+e.learner_need).toLowerCase();\nconst conflicts=[],dependencies=[],gaps=[],pm_questions=[];\nconst cite=(description,refs)=>({description,refs});\nconst add=(into,description,...refs)=>into.push(cite(description,refs));\nconst issue=(kind,details,question,...refs)=>{add(kind,details,...refs);pm_questions.push(question)};\nconst has=(id,re)=>rules.some(r=>r.rule_id===id&&re.test(r.rule_text))||e.approved_decisions.some(d=>d.decision_id===id&&re.test(d.decision_text));\nconst bug=e.category==='potential_bug', existing=e.category==='existing';\nif(bug){\n add(gaps,'Investigate the reported mismatch using account activity and device records before concluding a defect or offering restoration.',opp==='OPP-001'?'BR-001':'BR-011',e.feedback_id);\n}else if(opp==='OPP-001'&&!existing){\n if(!has('BR-002',/one to seven/i)||!has('DEC-001',/seven inclusive/i)) return hold('Recheck the pilot coverage limit against the approved decision.');\n add(dependencies,'Check inclusive account dates, streak accounting and online confirmation before promising coverage.','BR-002','BR-003','BR-006');\n const durations=q.replace(/\\b\\d+[\\s-]+days?[\\s-]+(?:learning\\s+)?streak\\b/g,'');\n const days=[...durations.matchAll(/\\b(\\d+|eight|nine|ten|fourteen|thirty)[\\s-]+(days?|weeks?)\\b/g)].map(m=>(Number(m[1])||({eight:8,nine:9,ten:10,fourteen:14,thirty:30})[m[1]])*(m[2].startsWith('week')?7:1));\n const duration=Math.max(0,...days);\n if(duration>7) issue(conflicts,'The requested '+duration+' days exceed the seven-day pilot maximum.','Keep the seven-day limit or open a separate policy review for longer coverage?',e.feedback_id,'BR-002','DEC-001','PRD-001-S02');\n if(/backdat|retroactiv|previous weekend|last weekend/.test(q)) issue(conflicts,'This request would apply protection to dates in the past. The pilot requires future dates.','Keep future-only protection and investigate the earlier loss separately?',e.feedback_id,'BR-002','PRD-001-S05');\n if(/remind|warning|early return|end.*early/.test(q)) add(dependencies,'Confirm the return date and preserve prior reminder preferences.','BR-004','BR-005');\n}else if(opp==='OPP-002'&&!existing){\n add(dependencies,'Preserve earned progress. Any reset requires separate learner confirmation.','BR-011','BR-012');\n if(/automatic|inactivity threshold|how long would i have to be away/.test(q)){\n  if(!e.pending_decisions.some(d=>d.decision_id==='DEC-003')) return hold('The threshold decision has changed. Review its effective scope and boundary conditions.');\n  issue(gaps,'Automatic invitations stay off. The proposed 30 days remain pending.','Which course inactivity threshold and boundary behaviour should be approved?',e.feedback_id,'BR-014','DEC-003','PRD-002-S04');\n }else if(/topic|past tense|without (?:a |sitting |taking )?(?:a )?(?:placement )?test/.test(q)){\n  add(dependencies,'Offer previously studied topics without an assessment. Missing history requires ordinary review.','BR-015','DEC-002','PRD-002-S03');\n }else if(/resum|interrupt|another device/.test(q)){\n  add(dependencies,'Verify learner, course and content version before resuming.','BR-016','PRD-002-S05');\n }else{\n  add(dependencies,'Keep the diagnostic optional and allow the learner to continue without it.','BR-013','DEC-002','PRD-002-S02');\n }\n}else if(opp==='OPP-003'&&!existing){\n add(dependencies,'Require a linguist to review each regional script before release. Drafting can proceed while review is pending.','BR-021','DEC-004');\n add(dependencies,'Support typed responses and a contextual follow-up.','BR-022','BR-026');\n if(/recording|record my|save my voice|archive.*audio/.test(q)&&/sav|stor|keep|retain|later|next month|archive/.test(q)){\n  if(!has('BR-024',/must not retain/i)||!has('DEC-005',/do not archive/i)) return hold('Review the retention policy before handling this request.');\n  issue(conflicts,'Saving learner audio beyond the session conflicts with the approved pilot retention rule.','Keep session-only audio or initiate a separate privacy and policy review?',e.feedback_id,'BR-024','DEC-005','PRD-003-S04');\n }\n if(/location|gps|select.*region/.test(q)) add(dependencies,'Offer manual region choice without location access.','BR-023','DEC-005');\n}\nif([...conflicts,...dependencies,...gaps].some(x=>x.refs.some(id=>!ids.includes(id)))) return hold('A supporting reference is missing. Review the evidence before proceeding.');\nconst state=pm_questions.length?'needs_pm_review':bug?'investigate':'retrieved';\nconst {status,...base}=e;\nreturn [{json:{status:state,feedback_id:e.feedback_id,opportunity_id:opp,\n availability:'Only approved Current rules describe current behaviour. Pilot scope and draft text do not establish general availability.',\n write_authorized:false,conflicts,gaps,pm_questions,dependencies,evidence_refs:ids,\n ...base,sections}}];\n"
+      },
+      "name": "Return product evidence",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1664,
+        -96
+      ],
+      "id": "12aa0002-1111-4111-8111-000000000018"
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all();"
+      },
+      "name": "Return input issue",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1296,
+        272
+      ],
+      "id": "12aa0002-1111-4111-8111-000000000019"
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all();"
+      },
+      "name": "Return source issue",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -352,
+        272
+      ],
+      "id": "12aa0002-1111-4111-8111-000000000020"
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all();"
+      },
+      "name": "Return evidence gap",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        640,
+        272
+      ],
+      "id": "12aa0002-1111-4111-8111-000000000021"
+    },
+    {
+      "parameters": {
+        "jsCode": "const r=$('Check request').first().json;\nreturn [{json:{status:'needs_review',feedback_id:r.feedback_id,case_id:r.case_id,draft_version:r.draft_version,opportunity_id:r.opportunity_id,write_authorized:false,message:'Feedback or case lookup failed. Evidence is unknown. Review the execution before retrying.'}}];"
+      },
+      "name": "Source read failed",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -768,
+        464
+      ],
+      "id": "12aa0002-1111-4111-8111-000000000022"
+    },
+    {
+      "parameters": {
+        "jsCode": "const r=$('Check request').first().json;\nreturn [{json:{status:'needs_review',feedback_id:r.feedback_id,case_id:r.case_id,draft_version:r.draft_version,opportunity_id:r.opportunity_id,write_authorized:false,message:'Rule or decision lookup failed. Evidence is unknown. Review the execution before retrying.'}}];"
+      },
+      "name": "Policy read failed",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        256,
+        464
+      ],
+      "id": "12aa0002-1111-4111-8111-000000000023"
+    },
+    {
+      "parameters": {
+        "jsCode": "const r=$('Check request').first().json;\nreturn [{json:{status:'needs_review',feedback_id:r.feedback_id,case_id:r.case_id,draft_version:r.draft_version,opportunity_id:r.opportunity_id,write_authorized:false,message:'Embedding or search failed or returned an invalid vector. Evidence is unknown. Review the execution before retrying.'}}];"
+      },
+      "name": "Search unavailable",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1328,
+        464
+      ],
+      "id": "12aa0002-1111-4111-8111-000000000024"
+    },
+    {
+      "parameters": {
+        "content": "## 1 · Start with one STS-01 result\nPass feedback_id, opportunity_id, learner_need and category. Include source_ref and duplicate_of when available. An ambiguous report needs clarification. A repeat contributes no new evidence.\n\nThis workflow only reads records. It cannot grant approval or write to Jira.",
+        "height": 245,
+        "width": 690,
+        "color": 5
+      },
+      "name": "One classified need",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -1776,
+        -320
+      ],
+      "id": "12aa0002-1111-4111-8111-000000000025"
+    },
+    {
+      "parameters": {
+        "content": "## 2 · Verify the original\nGet the learner’s exact words from sts_feedback. If a saved case is supplied, send case_id and numeric draft_version together. A mismatched source or an obsolete draft stops the lookup.",
+        "height": 220,
+        "width": 740,
+        "color": 4
+      },
+      "name": "Trace the source",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -992,
+        -448
+      ],
+      "id": "12aa0002-1111-4111-8111-000000000026"
+    },
+    {
+      "parameters": {
+        "content": "## 3 · Check the rules and decisions\nMatch the opportunity ID in both n8n tables. Separate approved Current rules, approved Pilot constraints and Pending decisions. This pilot checks the v1.0 rule set and stops for review if the expected sources change.\n\nOnly Current rules can support a claim about existing functionality.",
+        "height": 230,
+        "width": 885,
+        "color": 6
+      },
+      "name": "Check authority",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -192,
+        -368
+      ],
+      "id": "12aa0002-1111-4111-8111-000000000027"
+    },
+    {
+      "parameters": {
+        "content": "## 4 · Rank drafts and return evidence\nUse the same local embedding model as STS-05. Search signaltostory for the five sections belonging to the selected opportunity. A rank indicates relevance. It does not establish release status.\n\nReview the references, dependencies, conflicts and PM questions. Only the selected opportunity is considered.",
+        "height": 250,
+        "width": 1100,
+        "color": 5
+      },
+      "name": "Find relevant drafts",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        784,
+        -464
+      ],
+      "id": "12aa0002-1111-4111-8111-000000000028"
+    }
+  ],
+  "connections": {
+    "Knowledge request": {
+      "main": [
+        [
+          {
+            "node": "Check request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check request": {
+      "main": [
+        [
+          {
+            "node": "Clear single need?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clear single need?": {
+      "main": [
+        [
+          {
+            "node": "Get original feedback",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return input issue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get original feedback": {
+      "main": [
+        [
+          {
+            "node": "Case supplied?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Source read failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Case supplied?": {
+      "main": [
+        [
+          {
+            "node": "Get saved case",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Verify source and case",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get saved case": {
+      "main": [
+        [
+          {
+            "node": "Verify source and case",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Source read failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify source and case": {
+      "main": [
+        [
+          {
+            "node": "Source verified?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Source verified?": {
+      "main": [
+        [
+          {
+            "node": "Get approved rules",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return source issue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get approved rules": {
+      "main": [
+        [
+          {
+            "node": "One opportunity",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Policy read failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One opportunity": {
+      "main": [
+        [
+          {
+            "node": "Get prior decisions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get prior decisions": {
+      "main": [
+        [
+          {
+            "node": "Check exact evidence",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Policy read failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check exact evidence": {
+      "main": [
+        [
+          {
+            "node": "Evidence complete?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evidence complete?": {
+      "main": [
+        [
+          {
+            "node": "Embed learner need",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return evidence gap",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embed learner need": {
+      "main": [
+        [
+          {
+            "node": "Check 768 dimensions",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Search unavailable",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check 768 dimensions": {
+      "main": [
+        [
+          {
+            "node": "Usable vector?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Usable vector?": {
+      "main": [
+        [
+          {
+            "node": "Find five draft sections",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Search unavailable",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find five draft sections": {
+      "main": [
+        [
+          {
+            "node": "Return product evidence",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Search unavailable",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false,
+    "callerPolicy": "workflowsFromSameOwner"
+  }
+}

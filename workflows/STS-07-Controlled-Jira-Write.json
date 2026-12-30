@@ -1,0 +1,2219 @@
+{
+  "name": "STS-07 | Controlled Jira Write",
+  "nodes": [
+    {
+      "parameters": {
+        "options": {
+          "responseMode": "responseNodes"
+        },
+        "public": false
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        -3392,
+        -288
+      ],
+      "name": "Private Jira chat",
+      "id": "12aa0007-1111-4111-8111-000000000001"
+    },
+    {
+      "parameters": {
+        "jsCode": "function halt(reason,extra={}) {\n return {ok:false,output:reason,...extra,send:false,jira_written:false,write_authorized:false};\n}\nfunction command(x,run){\n const m=typeof x?.chatInput==='string'&&x.chatInput.trim().match(/^\\/(check|execute|reconcile) (STS-SRC-\\d{3,}-v[1-9]\\d*-\\d+-jira-\\d+)$/);\n if(!m||!/^\\d+$/.test(String(run)))return halt('**Controlled Jira Story creation**\\n\\nUse the exact action receipt from STS-00. \\x60/check RECEIPT\\x60 validates the proposal. \\x60/execute RECEIPT\\x60 requests one creation attempt. \\x60/reconcile RECEIPT\\x60 looks for a prior attempt and never submits an issue. Return to the PM if the outcome is uncertain.');\n // Distribution lock. Keep false for review and all demonstrations.\n const ALLOW_JIRA_WRITES = false;\n if(m[1]==='execute' && !ALLOW_JIRA_WRITES) return halt('External writes are locked in this review copy. No action approval has been used.');\n const ref=m[2],marker=ref.split('-jira-')[0];\n return {ok:true,mode:m[1],run:String(run),ref,marker,case_id:marker.split('-v')[0],draft_version:Number(marker.split('-v')[1].split('-')[0])};\n}\nreturn [{json:command($input.all().length===1?$input.first().json:{},$execution.id)}];"
+      },
+      "name": "Read private command",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -3168,
+        -288
+      ],
+      "id": "12aa0007-1111-4111-8111-000000000002"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "91000007-1111-4111-8111-000000000001",
+              "leftValue": "={{ $json.ok === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "Exact command?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -2928,
+        -288
+      ],
+      "id": "12aa0007-1111-4111-8111-000000000003"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "sts_jira_approvals"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "case_id",
+              "keyValue": "={{ $('Read private command').first().json.case_id }}"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "name": "Read action approvals",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        -2704,
+        -288
+      ],
+      "alwaysOutputData": true,
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000,
+      "onError": "continueErrorOutput",
+      "id": "12aa0007-1111-4111-8111-000000000004"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "sts_cases"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "case_id",
+              "keyValue": "={{ $('Read private command').first().json.case_id }}"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "name": "Read saved versions",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        -2464,
+        -288
+      ],
+      "alwaysOutputData": true,
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000,
+      "onError": "continueErrorOutput",
+      "id": "12aa0007-1111-4111-8111-000000000005"
+    },
+    {
+      "parameters": {
+        "jsCode": "function halt(reason,extra={}) {\n return {ok:false,output:reason,...extra,send:false,jira_written:false,write_authorized:false};\n}\nfunction plan(q,rows,versions,now){\n const stop=msg=>halt(msg+' No Jira request was submitted.');\n const clean=xs=>xs.filter(r=>r&&Object.keys(r).length);\n const events=clean(rows).sort((a,b)=>a.id-b.id), cases=clean(versions).sort((a,b)=>a.draft_version-b.draft_version);\n const matches=events.filter(r=>r.approval_id===q.ref),a=matches[0],c=cases.at(-1);\n if(!q.ok||matches.length!==1||!c||!Number.isSafeInteger(a.id)||!Number.isSafeInteger(c.id))return stop('One exact saved action receipt and case are required.');\n if(events.some(e=>!Number.isSafeInteger(e.id)||e.case_id!==q.case_id||e.decision_kind!=='jira_action'||e.project!=='STS'||!['approved','declined','expired'].includes(e.decision_status)||!Number.isFinite(Date.parse(e.expires_at)))||cases.some((r,i)=>r.case_id!==q.case_id||r.draft_version!==i+1))return stop('The case or decision history is inconsistent.');\n if(a.decision_status!=='approved'||a.action_marker!==q.marker||a.draft_version!==q.draft_version||a.proposed_action!=='create_story'||a.target_issue_key||!a.content_approval_id?.startsWith(q.marker+'-')||a.reviewer_ref!=='Private n8n editor · run '+q.ref.split('-jira-')[1])return stop('Only a verified decision to create a new Story in STS is supported. A comment or different action must be reviewed separately.');\n const shown=Date.parse(a.shown_at),decided=Date.parse(a.decided_at),exp=Date.parse(a.expires_at);\n if(![shown,decided,exp].every(Number.isFinite)||decided<shown||decided>=exp||now<decided||exp-shown!==600000)return stop('Invalid decision timing.');\n let v;try{v=JSON.parse(a.snapshot_json)}catch{return stop('The reviewed snapshot could not be read.')}\n if(!v||v.case_id!==q.case_id||v.marker!==q.marker||v.feedback_id!==c.feedback_id||v.project!=='STS'||v.action_reviewed!=='create_story'||v.target_reviewed!==''||v.draft_version!==q.draft_version||v.content_approval_id!==a.content_approval_id||v.backlog_result!=='no_match'||v.exact_proposal!==a.exact_draft||typeof a.exact_draft!=='string'||!a.exact_draft.startsWith('Create a new story · Jira project STS · Story\\n\\n')||!a.exact_draft.includes('**Acceptance criteria**')||!Array.isArray(v.evidence_refs)||!v.evidence_refs.includes(v.feedback_id))return stop('Action, target, or exact text differs from the approval.');\n if(c.stage!=='approved'||c.case_id!==q.case_id||c.draft_version!==q.draft_version||c.action_marker!==q.marker||c.draft_text!==a.exact_draft||c.proposed_action!=='create_story'||c.target_issue_key||c.source_ref!==q.case_id.slice(4)||JSON.stringify(v.evidence_refs)!==c.evidence_refs)return stop('The case has changed. Return to STS-00 for review.');\n const lines=a.exact_draft.split('\\n'),title=lines[2]?.match(/^\\*\\*(.{1,255})\\*\\*$/)?.[1],body=lines.slice(4).join('\\n');\n if(!title||lines[3]!==''||!body.trim()||body.length>25000||/[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F]/.test(title+body))return stop('The reviewed Story format cannot be mapped safely.');\n const lockPrefix='JIRA_PENDING|'+q.ref+'|',owned=String(c.last_error||'').startsWith(lockPrefix),pending=lockPrefix+q.run;\n const base={...q,a,c,v,exp,title,body,pending,send:false};\n if(c.verified_result){\n  // A saved result is terminal. Only a fresh or pending plan can set ok to true.\n  const hold=()=>stop('The saved result and this approval cannot be matched safely. Ask the PM to check the Jira history and case receipt. Do not resubmit.');\n  let saved;\n  try {saved=JSON.parse(c.verified_result)} catch {return hold()}\n  const used=Date.parse(a.consumed_at),verified=Date.parse(saved?.verified_at);\n  if(!Number.isFinite(used)||used<decided||used>=exp||!Number.isFinite(verified)||verified<used||verified>now||new Date(verified).toISOString()!==saved.verified_at)return hold();\n  if(c.last_error||cases.some(row=>row.id!==c.id&&(row.verified_result||row.last_error))||events.some(row=>row.approval_id!==q.ref&&row.consumed_at))return hold();\n  if(saved.action_receipt!==q.ref||saved.content_receipt!==a.content_approval_id||saved.marker!==q.marker||saved.project!=='STS'||saved.action!=='create_story')return hold();\n  if(typeof saved.key!=='string'||!/^STS-[1-9][0-9]*$/.test(saved.key)||typeof saved.issue_id!=='string'||!/^[1-9][0-9]*$/.test(saved.issue_id))return hold();\n  if(!(saved.verification==='issue_key'&&saved.http===201||saved.verification==='exact_marker'))return hold();\n  const url='https://jira.example.invalid/browse/'+saved.key;\n  const output='**Previously verified Story · ['+saved.key+']('+url+')**\\n\\n'+c.feedback_id+' · v'+c.draft_version+' · '+q.marker+'\\n\\nVerified '+saved.verified_at+' · Action receipt '+q.ref+'\\n\\nThis approval was already used. The saved result was returned without a new Jira request.';\n  return {status:'already_verified',verified:true,eligible:false,replayed:true,send:false,write_authorized:false,jira_written:false,issue_key:saved.key,issue_url:url,action_receipt:q.ref,content_receipt:a.content_approval_id,marker:q.marker,verified_at:saved.verified_at,output};\n }\n if(q.mode==='reconcile'||a.consumed_at||c.last_error){\n  if(!owned||!a.consumed_at||!Number.isFinite(Date.parse(a.consumed_at)))return stop('The saved attempt and receipt cannot be paired. Ask the PM to reconcile the case manually.');\n  return {...base,mode:'reconcile',pending:c.last_error,attempted:true};\n }\n if(events.at(-1)?.approval_id!==q.ref||events.some(e=>e.consumed_at||e.approval_id!==q.ref&&e.decision_status==='approved'&&Date.parse(e.expires_at)>now)||cases.some(r=>r.last_error||r.verified_result))return stop('An earlier attempt or a different decision must be reconciled.');\n if(now>=exp)return stop('This Jira authorization expired. Ask for fresh approval in STS-00 with \\x60/jira '+q.marker+'\\x60.');\n if(!['check','execute'].includes(q.mode))return stop('Unrecognized action.');\n return base;\n}\nreturn [{json:plan($('Read private command').first().json,$('Read action approvals').all().map(r=>r.json),$input.all().map(r=>r.json),Date.now())}];"
+      },
+      "name": "Validate decision",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -2240,
+        -288
+      ],
+      "id": "12aa0007-1111-4111-8111-000000000006"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "91000007-1111-4111-8111-000000000002",
+              "leftValue": "={{ $json.ok === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "Eligible for review?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -2016,
+        -288
+      ],
+      "id": "12aa0007-1111-4111-8111-000000000007"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "91000007-1111-4111-8111-000000000003",
+              "leftValue": "={{ $json.mode === 'check' || $json.mode === 'execute' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "Fresh request?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -1776,
+        -288
+      ],
+      "id": "12aa0007-1111-4111-8111-000000000008"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "RELINK_STS_04"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "case_id": "={{ $json.case_id }}",
+            "draft_version": "={{ $json.draft_version }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "case_id",
+              "displayName": "case_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "draft_version",
+              "displayName": "draft_version",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "name": "Revalidate via STS-04",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        -1552,
+        -304
+      ],
+      "alwaysOutputData": true,
+      "onError": "continueErrorOutput",
+      "id": "12aa0007-1111-4111-8111-000000000009"
+    },
+    {
+      "parameters": {
+        "url": "https://api.atlassian.com/ex/jira/REPLACE_JIRA_CLOUD_ID/rest/api/3/issue/createmeta/STS/issuetypes/REPLACE_STORY_TYPE_ID?maxResults=100",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true
+            }
+          },
+          "timeout": 16000
+        }
+      },
+      "name": "Check Story fields",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -1328,
+        -304
+      ],
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1100,
+      "onError": "continueErrorOutput",
+      "id": "12aa0007-1111-4111-8111-000000000010"
+    },
+    {
+      "parameters": {
+        "url": "={{ 'https://api.atlassian.com/ex/jira/REPLACE_JIRA_CLOUD_ID/rest/api/3/search/jql?jql=project%20%3D%20STS%20AND%20labels%20%3D%20%22' + $('Validate decision').first().json.marker + '%22&fields=summary,labels,description,project,issuetype&maxResults=2' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true
+            }
+          },
+          "timeout": 16000
+        }
+      },
+      "name": "Search before creation",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -1088,
+        -304
+      ],
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1100,
+      "onError": "continueErrorOutput",
+      "id": "12aa0007-1111-4111-8111-000000000011"
+    },
+    {
+      "parameters": {
+        "jsCode": "function halt(reason,extra={}) {\n return {ok:false,output:reason,...extra,send:false,jira_written:false,write_authorized:false};\n}\nfunction checkBefore(p,live,config,lookup,now){\n if(!p.ok||!['check','execute'].includes(p.mode)||p.a.consumed_at||now>=p.exp)return halt('Authorization is unavailable or expired. No creation attempted.');\n const v=p.v;\n if(live?.status!=='awaiting_action_approval'||live.requires_new_decision!==true||live.write_authorized!==false||live.jira_written!==false||Object.keys(v).some(k=>JSON.stringify(live[k])!==JSON.stringify(v[k]))||live.project!=='STS'||live.backlog_result!=='no_match'||live.action_reviewed!=='create_story'||live.marker!==p.marker||live.exact_proposal!==p.a.exact_draft)return halt('Fresh checks no longer match the approved action. '+(live?.status==='possible_duplicate'&&/^STS-[1-9]\\d*$/.test(live.matching_key)?'Possible duplicate '+live.matching_key+'. ':'')+'Review the current backlog and request a new decision. No creation attempted.');\n const f=config?.body?.fields??config?.body?.values;\n const necessary=['project','issuetype','summary','description','labels'];\n if(config?.statusCode!==200||!Array.isArray(f)||config.body.total!==f.length||!necessary.every(k=>f.some(x=>(x.fieldId||x.key)===k))||f.some(x=>x.required&&!x.hasDefaultValue&&!necessary.includes(x.fieldId||x.key)))return halt('Story fields could not be verified. Check the STS creation screen. No creation attempted.');\n if(lookup?.statusCode!==200||!Array.isArray(lookup.body?.issues)||lookup.body.isLast!==true)return halt('Marker search incomplete. Coverage is unknown. No creation attempted.');\n if(lookup.body.issues.length!==0)return halt('The Jira marker already exists. Ask the PM to verify the existing issue. Do not resubmit.');\n if(p.mode==='check')return halt('**Checks passed · STS Story**\\n\\n'+p.title+'\\n\\nMarker '+p.marker+' · '+live.issues_checked+' issues checked · no duplicate. This was a preview. No approval was used.');\n return {...p,reserve:true};\n}\nreturn [{json:checkBefore($('Validate decision').first().json,$('Revalidate via STS-04').all().length===1?$('Revalidate via STS-04').first().json:null,$('Check Story fields').first().json,$input.first().json,Date.now())}];"
+      },
+      "name": "Check exact proposal",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -864,
+        -304
+      ],
+      "id": "12aa0007-1111-4111-8111-000000000012"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "91000007-1111-4111-8111-000000000004",
+              "leftValue": "={{ $json.reserve === true && $json.mode === 'execute' && $json.exp > Date.now() }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "Execute once?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -624,
+        -304
+      ],
+      "id": "12aa0007-1111-4111-8111-000000000013"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "sts_cases"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyValue": "={{ $json.c.id }}"
+            },
+            {
+              "keyName": "case_id",
+              "keyValue": "={{ $json.c.case_id }}"
+            },
+            {
+              "keyName": "feedback_id",
+              "keyValue": "={{ $json.c.feedback_id }}"
+            },
+            {
+              "keyName": "source_ref",
+              "keyValue": "={{ $json.c.source_ref }}"
+            },
+            {
+              "keyName": "stage",
+              "keyValue": "={{ $json.c.stage }}"
+            },
+            {
+              "keyName": "draft_version",
+              "keyValue": "={{ $json.c.draft_version }}"
+            },
+            {
+              "keyName": "action_marker",
+              "keyValue": "={{ $json.c.action_marker }}"
+            },
+            {
+              "keyName": "draft_text",
+              "keyValue": "={{ $json.c.draft_text }}"
+            },
+            {
+              "keyName": "proposed_action",
+              "keyValue": "={{ $json.c.proposed_action }}"
+            },
+            {
+              "keyName": "evidence_refs",
+              "keyValue": "={{ $json.c.evidence_refs }}"
+            },
+            {
+              "keyName": "target_issue_key",
+              "keyValue": "={{ $json.c.target_issue_key }}"
+            },
+            {
+              "keyName": "last_error",
+              "keyValue": "={{ '' }}"
+            },
+            {
+              "keyName": "verified_result",
+              "keyValue": "={{ '' }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "last_error": "={{ $json.pending }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "case_id",
+              "displayName": "case_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "feedback_id",
+              "displayName": "feedback_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "source_ref",
+              "displayName": "source_ref",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "opportunity_id",
+              "displayName": "opportunity_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "stage",
+              "displayName": "stage",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "draft_version",
+              "displayName": "draft_version",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "draft_text",
+              "displayName": "draft_text",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "evidence_refs",
+              "displayName": "evidence_refs",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "proposed_action",
+              "displayName": "proposed_action",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "target_issue_key",
+              "displayName": "target_issue_key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "read_attempts",
+              "displayName": "read_attempts",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "action_marker",
+              "displayName": "action_marker",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "verified_result",
+              "displayName": "verified_result",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "last_error",
+              "displayName": "last_error",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "name": "Reserve exact case",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        -400,
+        -304
+      ],
+      "alwaysOutputData": true,
+      "retryOnFail": false,
+      "onError": "continueErrorOutput",
+      "id": "12aa0007-1111-4111-8111-000000000014"
+    },
+    {
+      "parameters": {
+        "jsCode": "function halt(reason,extra={}) {\n return {ok:false,output:reason,...extra,send:false,jira_written:false,write_authorized:false};\n}\nfunction claimPlan(p,claim,now){\n if(!p.reserve||p.mode!=='execute'||now>=p.exp||claim.length!==1||claim[0].id!==p.c.id||claim[0].last_error!==p.pending||claim[0].action_marker!==p.marker||claim[0].draft_text!==p.a.exact_draft||claim[0].verified_result)return halt('Unable to reserve this case exclusively. Verify the case state before continuing. No POST sent.');\n return {...p,claim:true,used:new Date(now).toISOString()};\n}\nreturn [{json:claimPlan($('Check exact proposal').first().json,$input.all().map(i=>i.json),Date.now())}];"
+      },
+      "name": "Prepare one attempt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -176,
+        -304
+      ],
+      "id": "12aa0007-1111-4111-8111-000000000015"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "91000007-1111-4111-8111-000000000005",
+              "leftValue": "={{ $json.claim === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "Reservation verified?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        64,
+        -304
+      ],
+      "id": "12aa0007-1111-4111-8111-000000000016"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "sts_jira_approvals"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyValue": "={{ $json.a.id }}"
+            },
+            {
+              "keyName": "case_id",
+              "keyValue": "={{ $json.a.case_id }}"
+            },
+            {
+              "keyName": "approval_id",
+              "keyValue": "={{ $json.a.approval_id }}"
+            },
+            {
+              "keyName": "decision_status",
+              "keyValue": "={{ $json.a.decision_status }}"
+            },
+            {
+              "keyName": "decision_kind",
+              "keyValue": "={{ $json.a.decision_kind }}"
+            },
+            {
+              "keyName": "draft_version",
+              "keyValue": "={{ $json.a.draft_version }}"
+            },
+            {
+              "keyName": "content_approval_id",
+              "keyValue": "={{ $json.a.content_approval_id }}"
+            },
+            {
+              "keyName": "action_marker",
+              "keyValue": "={{ $json.a.action_marker }}"
+            },
+            {
+              "keyName": "exact_draft",
+              "keyValue": "={{ $json.a.exact_draft }}"
+            },
+            {
+              "keyName": "proposed_action",
+              "keyValue": "={{ $json.a.proposed_action }}"
+            },
+            {
+              "keyName": "project",
+              "keyValue": "={{ $json.a.project }}"
+            },
+            {
+              "keyName": "target_issue_key",
+              "keyValue": "={{ $json.a.target_issue_key }}"
+            },
+            {
+              "keyName": "expires_at",
+              "keyValue": "={{ $json.a.expires_at }}"
+            },
+            {
+              "keyName": "snapshot_json",
+              "keyValue": "={{ $json.a.snapshot_json }}"
+            },
+            {
+              "keyName": "consumed_at",
+              "keyValue": "={{ '' }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "consumed_at": "={{ $json.used }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "approval_id",
+              "displayName": "approval_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "case_id",
+              "displayName": "case_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "draft_version",
+              "displayName": "draft_version",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "decision_kind",
+              "displayName": "decision_kind",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "decision_status",
+              "displayName": "decision_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "project",
+              "displayName": "project",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "proposed_action",
+              "displayName": "proposed_action",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "target_issue_key",
+              "displayName": "target_issue_key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "content_approval_id",
+              "displayName": "content_approval_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "action_marker",
+              "displayName": "action_marker",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "exact_draft",
+              "displayName": "exact_draft",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "snapshot_json",
+              "displayName": "snapshot_json",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "reviewer_ref",
+              "displayName": "reviewer_ref",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "shown_at",
+              "displayName": "shown_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "decided_at",
+              "displayName": "decided_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "expires_at",
+              "displayName": "expires_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "consumed_at",
+              "displayName": "consumed_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "name": "Consume exact receipt",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        288,
+        -304
+      ],
+      "alwaysOutputData": true,
+      "retryOnFail": false,
+      "onError": "continueErrorOutput",
+      "id": "12aa0007-1111-4111-8111-000000000017"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "sts_cases"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "case_id",
+              "keyValue": "={{ $('Read private command').first().json.case_id }}"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "name": "Recheck versions",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        512,
+        -304
+      ],
+      "alwaysOutputData": true,
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000,
+      "onError": "continueErrorOutput",
+      "id": "12aa0007-1111-4111-8111-000000000018"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "sts_jira_approvals"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "case_id",
+              "keyValue": "={{ $('Read private command').first().json.case_id }}"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "name": "Recheck approvals",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        752,
+        -304
+      ],
+      "alwaysOutputData": true,
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000,
+      "onError": "continueErrorOutput",
+      "id": "12aa0007-1111-4111-8111-000000000019"
+    },
+    {
+      "parameters": {
+        "jsCode": "function halt(reason,extra={}) {\n return {ok:false,output:reason,...extra,send:false,jira_written:false,write_authorized:false};\n}\nfunction bodyFor(p){\n const paragraphs=p.body.split('\\n').map(line=>line?{type:'paragraph',content:[{type:'text',text:line}]}:{type:'paragraph',content:[]});\n return {fields:{project:{key:'STS'},issuetype:{id:'REPLACE_STORY_TYPE_ID'},summary:p.title,description:{type:'doc',version:1,content:paragraphs},labels:[p.marker]}};\n}\nfunction allowSend(p,applied,versions,events,run,now){\n const stop=()=>halt('Final approval or case check failed. The reservation is held for manual review. No POST sent.');\n if(!p.claim||p.mode!=='execute'||String(run)!==p.run||now>=p.exp||Date.parse(p.used)>=p.exp||applied.length!==1||applied[0].id!==p.a.id||applied[0].consumed_at!==p.used||versions.length!==p.draft_version)return stop();\n const c=versions.find(r=>r.id===p.c.id),a=events.slice().sort((x,y)=>x.id-y.id).at(-1);\n if(!c||!a||events.filter(e=>e.approval_id===p.ref).length!==1||a.id!==p.a.id||a.consumed_at!==p.used||events.some(e=>e.id!==a.id&&e.consumed_at)||c.last_error!==p.pending||c.verified_result||c.stage!=='approved')return stop();\n if(Object.keys(p.c).some(k=>!['last_error','updatedAt'].includes(k)&&c[k]!==p.c[k])||Object.keys(p.a).some(k=>!['consumed_at','updatedAt'].includes(k)&&a[k]!==p.a[k]))return stop();\n return {send:true,run:p.run,expiration:p.exp,payload:bodyFor(p)};\n}\nreturn [{json:allowSend($('Prepare one attempt').first().json,$('Consume exact receipt').all().map(r=>r.json),$('Recheck versions').all().map(r=>r.json),$input.all().map(i=>i.json),String($execution.id),Date.now())}];"
+      },
+      "name": "Build approved Story",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        976,
+        -304
+      ],
+      "id": "12aa0007-1111-4111-8111-000000000020"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "91000007-1111-4111-8111-000000000006",
+              "leftValue": "={{ $json.send === true && $json.run === String($execution.id) && Date.now() < $json.expiration && $json.payload.fields.project.key === 'STS' && $json.payload.fields.issuetype.id === 'REPLACE_STORY_TYPE_ID' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "Final write gate?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1216,
+        -304
+      ],
+      "id": "12aa0007-1111-4111-8111-000000000021"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.atlassian.com/ex/jira/REPLACE_JIRA_CLOUD_ID/rest/api/3/issue",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.payload }}",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          },
+          "timeout": 16000
+        }
+      },
+      "name": "Create one STS Story",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1440,
+        -304
+      ],
+      "retryOnFail": false,
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "onError": "continueErrorOutput",
+      "notes": "One POST only. Redirects and retries are disabled. Any uncertain result must be reconciled by the exact marker. Never retry the execution from this node.",
+      "id": "12aa0007-1111-4111-8111-000000000022"
+    },
+    {
+      "parameters": {
+        "jsCode": "function halt(reason,extra={}) {\n return {ok:false,output:reason,...extra,send:false,jira_written:false,write_authorized:false};\n}\nfunction classifyResponse(response){\n const code=response?.statusCode,key=response?.body?.key,id=response?.body?.id;\n const identified=code===201&&/^STS-[1-9]\\d*$/.test(key)&&/^\\d+$/.test(id);\n return {identified,expectedKey:identified?key:'',expectedId:identified?String(id):'',http:code??null};\n}\nreturn [{json:classifyResponse($input.first().json)}];"
+      },
+      "name": "Interpret response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1664,
+        -304
+      ],
+      "id": "12aa0007-1111-4111-8111-000000000023"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "91000007-1111-4111-8111-000000000007",
+              "leftValue": "={{ $json.identified === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "Jira returned a key?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1904,
+        -304
+      ],
+      "id": "12aa0007-1111-4111-8111-000000000024"
+    },
+    {
+      "parameters": {
+        "url": "={{ 'https://api.atlassian.com/ex/jira/REPLACE_JIRA_CLOUD_ID/rest/api/3/issue/' + $json.expectedKey + '?fields=project,issuetype,summary,description,labels' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true
+            }
+          },
+          "timeout": 16000
+        }
+      },
+      "name": "Read issue by key",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2128,
+        -352
+      ],
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1100,
+      "onError": "continueErrorOutput",
+      "id": "12aa0007-1111-4111-8111-000000000025"
+    },
+    {
+      "parameters": {
+        "jsCode": "function halt(reason,extra={}) {\n return {ok:false,output:reason,...extra,send:false,jira_written:false,write_authorized:false};\n}\nfunction classifyResponse(response){\n const code=response?.statusCode,key=response?.body?.key,id=response?.body?.id;\n const identified=code===201&&/^STS-[1-9]\\d*$/.test(key)&&/^\\d+$/.test(id);\n return {identified,expectedKey:identified?key:'',expectedId:identified?String(id):'',http:code??null};\n}\nreturn [{json:classifyResponse(null)}];"
+      },
+      "name": "Lookup only",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1552,
+        368
+      ],
+      "id": "12aa0007-1111-4111-8111-000000000026"
+    },
+    {
+      "parameters": {
+        "url": "={{ 'https://api.atlassian.com/ex/jira/REPLACE_JIRA_CLOUD_ID/rest/api/3/search/jql?jql=project%20%3D%20STS%20AND%20labels%20%3D%20%22' + $('Validate decision').first().json.marker + '%22&fields=summary,labels,description,project,issuetype&maxResults=2' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true
+            }
+          },
+          "timeout": 16000
+        }
+      },
+      "name": "Recover by marker",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2128,
+        368
+      ],
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1100,
+      "onError": "continueErrorOutput",
+      "id": "12aa0007-1111-4111-8111-000000000027"
+    },
+    {
+      "parameters": {
+        "jsCode": "function halt(reason,extra={}) {\n return {ok:false,output:reason,...extra,send:false,jira_written:false,write_authorized:false};\n}\nfunction verifyJira(p,post,reply,now){\n const stop=why=>halt('**Reconciliation required**\\n\\n'+why+' Search STS for label '+p.marker+'. No automatic resubmission. The case stays locked. Ask the PM to investigate. A later read-only Jira lookup can use \\x60/reconcile '+p.ref+'\\x60.',{uncertain:true});\n if(!p.pending||reply?.statusCode!==200)return stop('The Jira outcome could not be read.');\n const list=post.identified?[reply.body]:reply.body?.issues;\n if(!Array.isArray(list)||!post.identified&&reply.body?.isLast!==true||list.length!==1)return stop('Expected one exact issue. Zero or multiple matches do not prove a safe outcome.');\n const found=list[0],f=found?.fields;\n if(!/^STS-[1-9]\\d*$/.test(found?.key)||!/^\\d+$/.test(found?.id)||post.identified&&(found.key!==post.expectedKey||String(found.id)!==post.expectedId)||f?.project?.key!=='STS'||String(f?.issuetype?.id)!=='REPLACE_STORY_TYPE_ID'||f.summary!==p.title||!Array.isArray(f.labels)||!f.labels.includes(p.marker))return stop('The returned identity or fields differ from the approved Story.');\n const doc=f.description;\n if(doc?.type!=='doc'||doc.version!==1||!Array.isArray(doc.content)||doc.content.some(block=>block.type!=='paragraph'||!Array.isArray(block.content??[])||(block.content||[]).some(x=>x.type!=='text'||typeof x.text!=='string'))||doc.content.map(r=>(r.content||[]).map(x=>x.text).join('')).join('\\n')!==p.body)return stop('The returned Jira description differs from the approved text.');\n const record={key:found.key,issue_id:String(found.id),project:'STS',action:'create_story',marker:p.marker,action_receipt:p.ref,content_receipt:p.v.content_approval_id,verified_at:new Date(now).toISOString(),verification:post.identified?'issue_key':'exact_marker',http:post.http};\n return {verified:true,record,stored:JSON.stringify(record),pending:p.pending,case_id:p.case_id,row_id:p.c.id,marker:p.marker};\n}\nconst planData=$('Validate decision').first().json;const response=planData.mode==='reconcile'?{identified:false,http:null}:$('Interpret response').first().json;return [{json:verifyJira(planData,response,$input.first().json,Date.now())}];"
+      },
+      "name": "Verify issue content",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2400,
+        -192
+      ],
+      "id": "12aa0007-1111-4111-8111-000000000028"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "91000007-1111-4111-8111-000000000008",
+              "leftValue": "={{ $json.verified === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "Verified exact Story?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2624,
+        -192
+      ],
+      "id": "12aa0007-1111-4111-8111-000000000029"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "sts_cases"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyValue": "={{ $json.row_id }}"
+            },
+            {
+              "keyName": "case_id",
+              "keyValue": "={{ $json.case_id }}"
+            },
+            {
+              "keyName": "stage",
+              "keyValue": "approved"
+            },
+            {
+              "keyName": "action_marker",
+              "keyValue": "={{ $json.marker }}"
+            },
+            {
+              "keyName": "proposed_action",
+              "keyValue": "create_story"
+            },
+            {
+              "keyName": "last_error",
+              "keyValue": "={{ $json.pending }}"
+            },
+            {
+              "keyName": "verified_result",
+              "keyValue": "={{ '' }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "last_error": "={{ '' }}",
+            "verified_result": "={{ $json.stored }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "case_id",
+              "displayName": "case_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "feedback_id",
+              "displayName": "feedback_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "source_ref",
+              "displayName": "source_ref",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "opportunity_id",
+              "displayName": "opportunity_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "stage",
+              "displayName": "stage",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "draft_version",
+              "displayName": "draft_version",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "draft_text",
+              "displayName": "draft_text",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "evidence_refs",
+              "displayName": "evidence_refs",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "proposed_action",
+              "displayName": "proposed_action",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "target_issue_key",
+              "displayName": "target_issue_key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "read_attempts",
+              "displayName": "read_attempts",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "action_marker",
+              "displayName": "action_marker",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "verified_result",
+              "displayName": "verified_result",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "last_error",
+              "displayName": "last_error",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "name": "Save verified issue",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2864,
+        -224
+      ],
+      "alwaysOutputData": true,
+      "retryOnFail": false,
+      "onError": "continueErrorOutput",
+      "id": "12aa0007-1111-4111-8111-000000000030"
+    },
+    {
+      "parameters": {
+        "jsCode": "function halt(reason,extra={}) {\n return {ok:false,output:reason,...extra,send:false,jira_written:false,write_authorized:false};\n}\nfunction finish(v,rows){\n if(!v.verified||rows.length!==1||rows[0].id!==v.row_id||rows[0].last_error||rows[0].verified_result!==v.stored)return halt('Jira verification succeeded but the local receipt is unconfirmed. Reconcile the case manually. Do not resubmit.');\n return {ok:true,verified:true,send:false,output:'**Verified Story · '+v.record.key+'**\\n\\nProject STS · '+v.marker+'\\n\\nAction receipt '+v.record.action_receipt+' · '+v.record.verified_at+'. The approval was used once. No retry is needed.',issue_key:v.record.key};\n}\nreturn [{json:finish($('Verify issue content').first().json,$input.all().map(r=>r.json))}];"
+      },
+      "name": "Verify saved result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3088,
+        -224
+      ],
+      "id": "12aa0007-1111-4111-8111-000000000031"
+    },
+    {
+      "parameters": {
+        "message": "={{ $json.output }}",
+        "options": {}
+      },
+      "name": "Return Jira receipt",
+      "type": "@n8n/n8n-nodes-langchain.chat",
+      "typeVersion": 1.1,
+      "position": [
+        3312,
+        -224
+      ],
+      "id": "12aa0007-1111-4111-8111-000000000032"
+    },
+    {
+      "parameters": {
+        "message": "={{ $json.output }}",
+        "options": {}
+      },
+      "name": "Command help",
+      "type": "@n8n/n8n-nodes-langchain.chat",
+      "typeVersion": 1.1,
+      "position": [
+        -2704,
+        32
+      ],
+      "id": "12aa0007-1111-4111-8111-000000000033"
+    },
+    {
+      "parameters": {
+        "message": "={{ $json.output }}",
+        "options": {}
+      },
+      "name": "Approval unavailable",
+      "type": "@n8n/n8n-nodes-langchain.chat",
+      "typeVersion": 1.1,
+      "position": [
+        -1776,
+        32
+      ],
+      "id": "12aa0007-1111-4111-8111-000000000034"
+    },
+    {
+      "parameters": {
+        "message": "={{ $json.output || 'The decision window closed. Ask for fresh approval. No issue was submitted.' }}",
+        "options": {}
+      },
+      "name": "Preview or stop",
+      "type": "@n8n/n8n-nodes-langchain.chat",
+      "typeVersion": 1.1,
+      "position": [
+        -400,
+        32
+      ],
+      "id": "12aa0007-1111-4111-8111-000000000035"
+    },
+    {
+      "parameters": {
+        "message": "={{ $json.output }}",
+        "options": {}
+      },
+      "name": "Reservation denied",
+      "type": "@n8n/n8n-nodes-langchain.chat",
+      "typeVersion": 1.1,
+      "position": [
+        288,
+        32
+      ],
+      "id": "12aa0007-1111-4111-8111-000000000036"
+    },
+    {
+      "parameters": {
+        "message": "={{ $json.output || 'Authorization expired or a final check failed. Check the reservation with the PM. No new request was sent.' }}",
+        "options": {}
+      },
+      "name": "Final check stopped",
+      "type": "@n8n/n8n-nodes-langchain.chat",
+      "typeVersion": 1.1,
+      "position": [
+        1440,
+        32
+      ],
+      "id": "12aa0007-1111-4111-8111-000000000037"
+    },
+    {
+      "parameters": {
+        "message": "={{ $json.output }}",
+        "options": {}
+      },
+      "name": "Escalate uncertainty",
+      "type": "@n8n/n8n-nodes-langchain.chat",
+      "typeVersion": 1.1,
+      "position": [
+        2864,
+        160
+      ],
+      "id": "12aa0007-1111-4111-8111-000000000038"
+    },
+    {
+      "parameters": {
+        "message": "The case or decision could not be read. No issue submitted. Ask the PM to check the saved data.",
+        "options": {}
+      },
+      "name": "Case read failed",
+      "type": "@n8n/n8n-nodes-langchain.chat",
+      "typeVersion": 1.1,
+      "position": [
+        -2288,
+        208
+      ],
+      "id": "12aa0007-1111-4111-8111-000000000039"
+    },
+    {
+      "parameters": {
+        "message": "The current proposal, Story fields or Jira search could not be verified. Coverage is unknown. No issue submitted.",
+        "options": {}
+      },
+      "name": "Preflight unavailable",
+      "type": "@n8n/n8n-nodes-langchain.chat",
+      "typeVersion": 1.1,
+      "position": [
+        -1024,
+        64
+      ],
+      "id": "12aa0007-1111-4111-8111-000000000040"
+    },
+    {
+      "parameters": {
+        "message": "An update or read failed during the reservation. No POST sent. Leave the case on hold and inspect its history.",
+        "options": {}
+      },
+      "name": "Hold for review",
+      "type": "@n8n/n8n-nodes-langchain.chat",
+      "typeVersion": 1.1,
+      "position": [
+        720,
+        192
+      ],
+      "id": "12aa0007-1111-4111-8111-000000000041"
+    },
+    {
+      "parameters": {
+        "message": "={{ 'Jira could not be verified. The reservation remains locked. Do not submit again. Ask the PM to investigate '+$('Read private command').first().json.marker+' or use /reconcile '+$('Read private command').first().json.ref+'.' }}",
+        "options": {}
+      },
+      "name": "Investigate outcome",
+      "type": "@n8n/n8n-nodes-langchain.chat",
+      "typeVersion": 1.1,
+      "position": [
+        2416,
+        640
+      ],
+      "id": "12aa0007-1111-4111-8111-000000000042"
+    },
+    {
+      "parameters": {
+        "message": "={{ 'Jira issue '+$('Verify issue content').first().json.record.key+' was found but its local receipt is unconfirmed. Do not submit again. Ask the PM to reconcile it.' }}",
+        "options": {}
+      },
+      "name": "Verify storage manually",
+      "type": "@n8n/n8n-nodes-langchain.chat",
+      "typeVersion": 1.1,
+      "position": [
+        3312,
+        176
+      ],
+      "id": "12aa0007-1111-4111-8111-000000000043"
+    },
+    {
+      "parameters": {
+        "content": "## Private demo · writes locked\nUse /check RECEIPT in private test chat. /execute stops before the reservation. See README.md. Reconciliation can update local records.",
+        "height": 185,
+        "width": 1200,
+        "color": 5
+      },
+      "name": "Usage",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -3344,
+        -640
+      ],
+      "id": "12aa0007-1111-4111-8111-000000000044"
+    },
+    {
+      "parameters": {
+        "content": "## 2 · Confirm exact approval and coverage\nVerify version, marker, action, time and destination. Repeat STS-04, check the Story fields, then search for the exact marker label. A missing response or a duplicate blocks creation. Comments cannot be sent here.",
+        "height": 185,
+        "width": 1200,
+        "color": 4
+      },
+      "name": "Approval",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -1952,
+        -640
+      ],
+      "id": "12aa0007-1111-4111-8111-000000000045"
+    },
+    {
+      "parameters": {
+        "content": "## 3 · Reserve before writing\nOnly an unchanged case with no pending or verified result can be reserved. Consume one approved receipt, then read both tables again. Hold any uncertain case. Never clear the reservation or replay the HTTP node to try again.",
+        "height": 185,
+        "width": 1400,
+        "color": 6
+      },
+      "name": "Reservation",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -544,
+        -640
+      ],
+      "id": "12aa0007-1111-4111-8111-000000000046"
+    },
+    {
+      "parameters": {
+        "content": "## 4 · One creation attempt\nOne POST to the fixed Jira site and STS Story type. No retry and no redirects. No model chooses fields or destination. Check the returned key. If no reliable key arrived, search by the unique approval marker.",
+        "height": 185,
+        "width": 1150,
+        "color": 3
+      },
+      "name": "Write limits",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        976,
+        -640
+      ],
+      "id": "12aa0007-1111-4111-8111-000000000047"
+    },
+    {
+      "parameters": {
+        "content": "## 5 · Verify before reporting success\nCompare project, Story type, key, label, title and full description. Only a single exact result can clear the reservation. Incomplete or conflicting evidence requires PM review. A saved receipt blocks replay.",
+        "height": 185,
+        "width": 1200,
+        "color": 5
+      },
+      "name": "Reconcile",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2272,
+        -640
+      ],
+      "id": "12aa0007-1111-4111-8111-000000000048"
+    }
+  ],
+  "connections": {
+    "Private Jira chat": {
+      "main": [
+        [
+          {
+            "node": "Read private command",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read private command": {
+      "main": [
+        [
+          {
+            "node": "Exact command?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Exact command?": {
+      "main": [
+        [
+          {
+            "node": "Read action approvals",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Command help",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read action approvals": {
+      "main": [
+        [
+          {
+            "node": "Read saved versions",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Case read failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read saved versions": {
+      "main": [
+        [
+          {
+            "node": "Validate decision",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Case read failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate decision": {
+      "main": [
+        [
+          {
+            "node": "Eligible for review?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Eligible for review?": {
+      "main": [
+        [
+          {
+            "node": "Fresh request?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Approval unavailable",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fresh request?": {
+      "main": [
+        [
+          {
+            "node": "Revalidate via STS-04",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Lookup only",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Revalidate via STS-04": {
+      "main": [
+        [
+          {
+            "node": "Check Story fields",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Preflight unavailable",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Story fields": {
+      "main": [
+        [
+          {
+            "node": "Search before creation",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Preflight unavailable",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search before creation": {
+      "main": [
+        [
+          {
+            "node": "Check exact proposal",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Preflight unavailable",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check exact proposal": {
+      "main": [
+        [
+          {
+            "node": "Execute once?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute once?": {
+      "main": [
+        [
+          {
+            "node": "Reserve exact case",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Preview or stop",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reserve exact case": {
+      "main": [
+        [
+          {
+            "node": "Prepare one attempt",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Hold for review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare one attempt": {
+      "main": [
+        [
+          {
+            "node": "Reservation verified?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reservation verified?": {
+      "main": [
+        [
+          {
+            "node": "Consume exact receipt",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reservation denied",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Consume exact receipt": {
+      "main": [
+        [
+          {
+            "node": "Recheck versions",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Hold for review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Recheck versions": {
+      "main": [
+        [
+          {
+            "node": "Recheck approvals",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Hold for review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Recheck approvals": {
+      "main": [
+        [
+          {
+            "node": "Build approved Story",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Hold for review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build approved Story": {
+      "main": [
+        [
+          {
+            "node": "Final write gate?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Final write gate?": {
+      "main": [
+        [
+          {
+            "node": "Create one STS Story",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Final check stopped",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create one STS Story": {
+      "main": [
+        [
+          {
+            "node": "Interpret response",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Interpret response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Interpret response": {
+      "main": [
+        [
+          {
+            "node": "Jira returned a key?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Jira returned a key?": {
+      "main": [
+        [
+          {
+            "node": "Read issue by key",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Recover by marker",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read issue by key": {
+      "main": [
+        [
+          {
+            "node": "Verify issue content",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Investigate outcome",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lookup only": {
+      "main": [
+        [
+          {
+            "node": "Recover by marker",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Recover by marker": {
+      "main": [
+        [
+          {
+            "node": "Verify issue content",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Investigate outcome",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify issue content": {
+      "main": [
+        [
+          {
+            "node": "Verified exact Story?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verified exact Story?": {
+      "main": [
+        [
+          {
+            "node": "Save verified issue",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Escalate uncertainty",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save verified issue": {
+      "main": [
+        [
+          {
+            "node": "Verify saved result",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Verify storage manually",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify saved result": {
+      "main": [
+        [
+          {
+            "node": "Return Jira receipt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false,
+    "callerPolicy": "workflowsFromSameOwner"
+  }
+}
