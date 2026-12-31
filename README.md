@@ -2,6 +2,10 @@
 
 **Agentic AI Product Management Copilot**
 
+**[▶ Watch the SignalToStory demo on Loom](https://www.loom.com/share/cb6e3cfee7d641b2ab100db14d8ec99d)**
+
+Follow three simulated learner reports through the n8n chat. See how the agent finds an existing Jira story, flags a possible streak bug and drafts a new story for a product manager to approve.
+
 > SignalToStory aims to help product managers correctly resolve or escalate at least **9 in 10** learner reports in under five minutes each by replacing manual research and drafting (a median of 6 minutes 27 seconds per pilot draft) with five tools in n8n Chat that check product rules and Jira, flag conflicts and propose changes for human approval.
 
 [Read the 17-page guide](docs/SignalToStory-Project-Documentation.pdf) · [Open the architecture diagram](docs/SignalToStory-Architecture.pdf) · [Agent framework](#agent-framework) · [Node reference](docs/Node-Reference.md) · [Prompts](docs/Prompt-Library.md) · [Results](evaluation/README.md) · [Setup](SETUP.md)
